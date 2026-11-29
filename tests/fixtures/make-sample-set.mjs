@@ -1,6 +1,7 @@
 // Synthetic stand-in for a Marble export. Deterministic. No network, no spend.
 // Writes scenes/set-01-{2m,500k}.ply (+ .spz if Spark can encode in Node),
-// scenes/set-01-collider.glb and scenes/set-01-truth.json.
+// scenes/set-01-collider.glb and scenes/set-01-truth.json, plus a y-up copy of the 500k set and the collider
+// (scenes/set-01-yup-500k.{ply,spz}, scenes/set-01-yup-collider.glb), the axes Atlas writes according to its docs.
 //
 // The room is built in the final metric frame (three.js axes, y up, meters,
 // floor at y = 0). Files are stored the way a Marble export is assumed to be:
@@ -16,6 +17,8 @@ fs.mkdirSync(outDir, { recursive: true });
 const Y_OFFSET = 1.2;
 const SCALE = 2.5;
 const toRaw = ([x, y, z]) => [x / SCALE, -(y - Y_OFFSET) / SCALE, -z / SCALE];
+// The same room stored in y-up axes (three.js, no turn on load): raw = (x, y - 1.2, z) / 2.5.
+const toRawYUp = ([x, y, z]) => [x / SCALE, (y - Y_OFFSET) / SCALE, z / SCALE];
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -117,7 +120,7 @@ function makeSplats(target, seed) {
 }
 
 const SH_C0 = 0.28209479177387814;
-function writePly(file, { pts, sigma }) {
+function writePly(file, { pts, sigma }, toRawFn = toRaw) {
   const n = pts.length;
   const header =
     "ply\nformat binary_little_endian 1.0\n" +
@@ -130,7 +133,7 @@ function writePly(file, { pts, sigma }) {
   const ls = Math.log(rawSigma);
   const op = Math.log(0.95 / 0.05);
   for (let i = 0; i < n; i++) {
-    const r = toRaw(pts[i].p), c = pts[i].c, o = i * 14;
+    const r = toRawFn(pts[i].p), c = pts[i].c, o = i * 14;
     buf[o] = r[0]; buf[o + 1] = r[1]; buf[o + 2] = r[2];
     buf[o + 3] = (c[0] - 0.5) / SH_C0; buf[o + 4] = (c[1] - 0.5) / SH_C0; buf[o + 5] = (c[2] - 0.5) / SH_C0;
     buf[o + 6] = op;
@@ -142,12 +145,12 @@ function writePly(file, { pts, sigma }) {
 }
 
 // ---- collider GLB (raw OpenCV frame, same as the splats) --------------------
-function writeGlb(file) {
+function writeGlb(file, toRawFn = toRaw) {
   const pos = [], idx = [];
   const addQuad = (o, u, v) => {
     const base = pos.length / 3;
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]])
-      pos.push(...toRaw([0, 1, 2].map((k) => o[k] + u[k] * a + v[k] * b)));
+      pos.push(...toRawFn([0, 1, 2].map((k) => o[k] + u[k] * a + v[k] * b)));
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
   // double sided: write both windings, so culling never hides a face
@@ -199,11 +202,24 @@ const glbInfo = writeGlb(path.join(outDir, "set-01-collider.glb"));
 files["set-01-collider.glb"] = { ...glbInfo, bytes: fs.statSync(path.join(outDir, "set-01-collider.glb")).size, frame: "raw (OpenCV axes, raw units), same as the splats" };
 console.log("collider", glbInfo);
 
+// The y-up copy: the same 500k splats (same seed) and the same collider, in y-up axes.
+const YUP = "y-up raw: (x, y - 1.2, z) / 2.5";
+{
+  const s = makeSplats(500_000, 2);
+  const f = path.join(outDir, "set-01-yup-500k.ply");
+  const n = writePly(f, s, toRawYUp);
+  files["set-01-yup-500k.ply"] = { splats: n, bytes: fs.statSync(f).size, splatSigmaMeters: +s.sigma.toFixed(5), seed: 2, frame: YUP };
+  console.log("set-01-yup-500k.ply", n, "splats", fs.statSync(f).size, "bytes");
+  const g = path.join(outDir, "set-01-yup-collider.glb");
+  const info = writeGlb(g, toRawYUp);
+  files["set-01-yup-collider.glb"] = { ...info, bytes: fs.statSync(g).size, frame: YUP };
+}
+
 // SPZ through Spark's own transcoder, only if it runs in Node.
 let spzNote = "";
 try {
   const { transcodeSpz, SplatFileType } = await import("@sparkjsdev/spark");
-  for (const [name] of sets) {
+  for (const name of [...sets.map(([n]) => n), "set-01-yup-500k"]) {
     const bytes = fs.readFileSync(path.join(outDir, name + ".ply"));
     const r = await transcodeSpz({ inputs: [{ fileBytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), fileType: SplatFileType.PLY }] });
     const f = path.join(outDir, name + ".spz");
@@ -216,9 +232,9 @@ try {
   console.log(spzNote);
 }
 
-const m = (p) => ({ metric: p, raw: toRaw(p) });
+const m = (p) => ({ metric: p, raw: toRaw(p), rawYUp: toRawYUp(p) });
 const truth = {
-  note: "Synthetic set. Metric frame: three.js axes, y up, meters, floor at y = 0. Files are stored in raw: raw = (x, -(y - 1.2), -z) / 2.5 (OpenCV axes, y down, z forward). Correct scale factor to metric: 2.5.",
+  note: "Synthetic set. Metric frame: three.js axes, y up, meters, floor at y = 0. Files are stored in raw: raw = (x, -(y - 1.2), -z) / 2.5 (OpenCV axes, y down, z forward). Correct scale factor to metric: 2.5. The set-01-yup files hold the same room in y-up axes: rawYUp = (x, y - 1.2, z) / 2.5, loaded with no turn.",
   transform: { yOffsetMeters: Y_OFFSET, flipY: true, flipZ: true, divisor: SCALE, scaleFactorToMetric: SCALE },
   room: { widthX: [-hx, hx], depthZ: [-hz, hz], heightY: [0, H], floorMetric: 0, floorRawY: toRaw([0, 0, 0])[1], ceilingRawY: toRaw([0, H, 0])[1] },
   walls: { back: "z = -4", front: "z = 4", left: "x = -3", right: "x = 3" },

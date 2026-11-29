@@ -2,6 +2,10 @@
 // other modules import or re-export these types and do not declare their own copies.
 // All lengths are metres in the scene's metric frame (y up) once scale is confirmed. All angles are degrees.
 
+/** Axes a splat or collider file is stored in. Marble writes OpenCV axes; Atlas writes y up (three.js), from its docs. */
+export type ImportFrame = "opencv" | "y-up";
+export const IMPORT_FRAMES: readonly ImportFrame[] = ["opencv", "y-up"];
+
 export type Scene = {
   /** "scene-<short hash>" */
   id: string;
@@ -13,8 +17,8 @@ export type Scene = {
   marbleWorldId: string | null;
   file: { name: string; bytes: number; sha256: string; format: "spz" | "ply" };
   colliderFile: { name: string; bytes: number; sha256: string } | null;
-  /** Marble worlds are OpenCV axes, converted on load. */
-  importFrame: "opencv";
+  /** Axes of the file. "opencv" (y down, z forward) is turned 180 degrees about x on load; "y-up" is loaded as is. */
+  importFrame: ImportFrame;
   scale: {
     source: "marble" | "manual" | "none";
     /** Multiplier from raw units to metres; 1 when source is "none". */
