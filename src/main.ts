@@ -77,4 +77,9 @@ function boot(): void {
   }
 
   startRouter(render);
+
+  // Dev only: ?tour=1 clicks through every feature and reports (src/dev/tour.ts). Not in a production build.
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("tour")) {
+    void import("./dev/tour").then((m) => m.runTour());
+  }
 }
