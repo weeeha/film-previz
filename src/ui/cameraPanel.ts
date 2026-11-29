@@ -4,7 +4,7 @@ import { HEIGHT_PRESETS } from "../camera/sensors";
 import { heightPresetsState, type SceneScale } from "../scale/scale";
 import type { ScaleStore } from "../scale/store";
 import type { Viewer } from "../viewer/scene";
-import { el, labelled, fmt, isFocused } from "./dom";
+import { el, labelled, fmt, isFocused, routeLink } from "./dom";
 
 /** Height step of the nudge keys: 0.05 m with confirmed scale, 0.02 model units without (unverified). */
 export const nudgeHeightStep = (metric: boolean) => (metric ? 0.05 : 0.02);
@@ -13,7 +13,7 @@ export const nudgeHeightStep = (metric: boolean) => (metric ? 0.05 : 0.02);
 export function createCameraPanel(shot: ShotState, viewer: Viewer, store: ScaleStore): { root: HTMLElement } {
   const notice = el("div", { className: "notice warn", id: "scale-notice" },
     el("p", {}, el("strong", {}, "Scale not confirmed."), " Heights are in model units, so the presets are off."),
-    el("p", {}, el("a", { href: "#/" }, "Set scale"), " to turn them on."),
+    el("p", {}, routeLink("Set scale", "#/", "set-scale-stage"), " to turn them on."),
   );
   notice.setAttribute("role", "status");
 

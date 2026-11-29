@@ -162,6 +162,14 @@ test("audit_fixes_plain_tab_reaches_open_stage_and_a_strip_shot", async ({ page 
   console.log("stage document, notice showing", JSON.stringify(doc));
   expect(doc.scrollHeight).toBeLessThanOrEqual(doc.inner);
 
+  // "Set scale" in the Stage notice is a button, so plain Tab reaches it in Safari, and Enter opens Scenes
+  await expect(page.locator("#set-scale-stage")).toHaveJSProperty("tagName", "BUTTON");
+  console.log("Tab presses to Set scale on Stage:", await tabTo("#set-scale-stage"));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Scenes" })).toBeVisible();
+  await page.evaluate(() => { location.hash = "#/stage"; });
+  await expect(page.getByRole("heading", { level: 1, name: "Stage" })).toBeVisible();
+
   // Stage with a saved shot: the strip shot is a stop and Enter opens it
   const id = await page.evaluate(() => (window as unknown as W).__session.scene()!.id);
   await saveShots(page, [makeShot(id, 1), makeShot(id, 2)]);
@@ -170,6 +178,14 @@ test("audit_fixes_plain_tab_reaches_open_stage_and_a_strip_shot", async ({ page 
   await page.keyboard.press("Enter");
   await expect(page.locator("#strip button.shot").first()).toHaveAttribute("aria-current", "true");
   await expect(page.locator("#save-shot")).toHaveText("Update shot 1");
+
+  // Shots with a shot saved before the scale was confirmed: "Set scale" in the export notice is a stop too
+  await saveShots(page, [makeShot(id, 3, { scaleConfirmed: false })]);
+  await page.evaluate(() => { location.hash = "#/shots"; });
+  await expect(page.locator("#set-scale-shots")).toBeVisible();
+  console.log("Tab presses to Set scale on Shots:", await tabTo("#set-scale-shots"));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Scenes" })).toBeVisible();
 
   // Scenes: "Open Stage" is a stop
   await page.evaluate(() => { location.hash = "#/"; });

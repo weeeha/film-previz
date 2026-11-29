@@ -466,7 +466,7 @@ async function appPass(type, name, scheme) {
     await page.evaluate(() => { const t = document.querySelector(".table-wrap"); if (t) t.scrollTop = t.scrollHeight; });
     await shot(page, "shots-long-bottom", tag, { full: false }); // rows 33 to 40: the 600 character note is on row 40
     await gotoStage(page);
-    await page.locator("#strip a").last().click().catch(() => note(`${tag}: could not click the last strip item`));
+    await page.locator("#strip button").last().click().catch(() => note(`${tag}: could not click the last strip item`));
     await sleep(800);
     await shot(page, "stage-long", tag, { settle: true });
 

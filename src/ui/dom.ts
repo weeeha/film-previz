@@ -25,3 +25,14 @@ export function fmt(n: number, digits: number, trim = false): string {
 export function isFocused(e: Element): boolean {
   return document.activeElement === e;
 }
+
+/**
+ * A button that changes the route and looks like an inline link. A button, not an `<a>`,
+ * because default Safari skips links on plain Tab and every control must be reachable.
+ */
+export function routeLink(label: string, hash: string, id?: string): HTMLButtonElement {
+  const b = el("button", { className: "link-btn", type: "button" }, label);
+  if (id) b.id = id;
+  b.addEventListener("click", () => { location.hash = hash; });
+  return b;
+}
