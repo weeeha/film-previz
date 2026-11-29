@@ -1,6 +1,6 @@
 // Hand-written validators for the spec section 4 records. They return a list of error strings.
 import { lensFov } from "../camera/lens";
-import { EASES, MOVE_KINDS, SCALE_SOURCES, SIZE_LABELS, SOURCE_KINDS } from "./types";
+import { EASES, IMPORT_FRAMES, MADE_WITH, MOVE_KINDS, PICKED_ON, SCALE_SOURCES, SIZE_LABELS, SOURCE_KINDS } from "./types";
 
 export type Validation = { ok: true } | { ok: false; errors: string[] };
 
@@ -157,7 +157,8 @@ export function validateScene(v: unknown): Validation {
   if (v.marbleWorldId !== null) e.str("marbleWorldId", v.marbleWorldId);
   fileRef(e, "file", v.file, true);
   if (v.colliderFile !== null) fileRef(e, "colliderFile", v.colliderFile, false);
-  if (v.importFrame !== "opencv") e.add("importFrame", 'must be "opencv"');
+  e.oneOf("importFrame", v.importFrame, IMPORT_FRAMES);
+  if (v.madeWith !== undefined) e.oneOf("madeWith", v.madeWith, MADE_WITH);
 
   if (e.rec("scale", v.scale)) {
     const s = v.scale;
@@ -168,6 +169,7 @@ export function validateScene(v: unknown): Validation {
       e.str("scale.reference.label", s.reference.label);
       e.num("scale.reference.knownLengthM", s.reference.knownLengthM, Number.MIN_VALUE);
       e.num("scale.reference.measuredRaw", s.reference.measuredRaw, Number.MIN_VALUE);
+      if (s.reference.pickedOn !== undefined) e.oneOf("scale.reference.pickedOn", s.reference.pickedOn, PICKED_ON);
     }
     if (s.confirmedAt !== null) e.iso("scale.confirmedAt", s.confirmedAt);
   }

@@ -91,12 +91,13 @@ type Scene = {
   marbleWorldId: string | null;    // only when generated through the API
   file: { name: string; bytes: number; sha256: string; format: "spz" | "ply" };
   colliderFile: { name: string; bytes: number; sha256: string } | null;
-  importFrame: "opencv";           // Marble worlds are OpenCV axes, converted on load
+  importFrame: "opencv" | "y-up";  // axes of the file: OpenCV (Marble) is turned 180 degrees about x on load, y up (Atlas, from its docs) is loaded as is
+  madeWith?: "marble" | "atlas" | "other";  // the tool that made the set; absent on records saved before phase 6, read as "marble"
   scale: {
     source: "marble" | "manual" | "none";
     metricScaleFactor: number;     // multiplier from raw units to meters; 1 when source is "none"
     groundPlaneOffsetM: number;    // subtract from y after scaling so the floor is y = 0
-    reference: { label: string; knownLengthM: number; measuredRaw: number } | null;
+    reference: { label: string; knownLengthM: number; measuredRaw: number; pickedOn?: "collider" | "splat" } | null;  // pickedOn absent means collider
     confirmedAt: string | null;    // ISO time the user accepted the scale
   };
   frontHeadingDeg: number;         // direction treated as heading 0
