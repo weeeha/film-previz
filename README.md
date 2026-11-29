@@ -52,6 +52,8 @@ FILM_CRAFT_SHOT_LIST="/path/to/film-craft/templates/shot-list.md" npm test
 npm run test:e2e
 ```
 
+To click through every feature in a real browser, run `npm run dev` and open `http://localhost:5185/?tour=1` (add `&set=2m` for the large file). The page loads the synthetic room, marks the scale, saves a static shot, a shot with a stand-in and a push-in, renames one, exports and unzips the result, then deletes its own shots. A panel on the page shows each step, and the result lands in `out/tour-<browser>.json` with the exported frames and floor plan beside it. It works in Chrome and Safari without WebDriver. It is dev only and not in a production build. Results of 2026-11-29: `notes/browser-tour-2026-11-29.md`.
+
 `npm test` runs the Vitest suites. Set `FILM_CRAFT_SHOT_LIST` to the path of film-craft's `templates/shot-list.md` so the check that the export header matches that template runs. Without it that one check is skipped. `npm run test:e2e` runs Playwright in Chromium and WebKit, starts its own server on port 5185 and takes about 12 minutes. Tests that need a scene skip when `scenes/` is empty.
 
 Built since the first version (2026-11-21), each with tests on the synthetic room:
@@ -65,6 +67,7 @@ Not done yet:
 
 - A test with a real Marble export (everything so far ran on the synthetic room)
 - Any check on a Quest 3 headset (list in `notes/xr-results.md`)
+- Desktop Safari and Chrome by hand: the scripted tour ran in both (8 of 8 steps), but hover, dark mode, drag and the reference compare were not tried there
 - The items under "Postponed" in `docs/decisions-2026-11-21.md`
 
 ## How it works technically
