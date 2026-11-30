@@ -3,7 +3,7 @@ import { SIZE_LABELS, type Shot, type SizeLabel } from "../model/types";
 import { heightText, lensLabel, sensorLabel } from "../model/shotRecord";
 import { buildExportZip, exportFolderName, exportZipName, type ExportFrame, type FloorPlanState } from "../export/zip";
 import { buildFloorPlan, floorPlanPng } from "../export/floorPlan";
-import { el } from "./dom";
+import { el, routeLink } from "./dom";
 
 export type Shots = {
   root: HTMLElement;
@@ -266,7 +266,7 @@ export function createShots(session: Session, onOpen: (shot: Shot) => void, coll
     if (unverified) {
       const n = el("div", { className: "notice warn" },
         el("p", {}, el("strong", {}, "Heights unverified."), ` ${unverified} of ${list.length} shots were saved before the scale was confirmed. shot-list.md says "height unverified" for them.`),
-        el("p", {}, el("a", { href: "#/" }, "Set scale"), " and update those shots to fix this."),
+        el("p", {}, routeLink("Set scale", "#/", "set-scale-shots"), " and update those shots to fix this."),
       );
       n.setAttribute("role", "status");
       parts.push(n);

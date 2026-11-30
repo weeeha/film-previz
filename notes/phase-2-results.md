@@ -23,6 +23,19 @@ Pass rule: horizon positions within 5 points of each other and door heights with
 
 How to read the numbers in the app: Stage, Reference photo section. Add the photo, turn on Look through shot camera, drag the horizon line and the ruler on each image (or type the percents), and read the two "Read as" lines. Each shows horizon percent and ruler height percent. The side-by-side screenshot stays in a local folder and is not committed unless the photo is the owner's to publish.
 
+## Super 35 dimensions (task 10, step 6), checked 2026-11-29
+
+The preset uses 24.89 x 18.66 mm, the Super 35 film gate. Two camera makers' published sensor sizes:
+
+| Source | Size | Note |
+|---|---|---|
+| ARRI ALEXA 35 recording format data (arri.com) | 27.99 x 19.22 mm | Open Gate, the full sensor |
+| RED KOMODO 6K technical specifications (docs.red.com) | 27.03 x 14.26 mm | full sensor |
+
+They disagree with each other and with the gate, so, as the plan says, the "Super 35" preset keeps the gate figure and the two makers' sizes are added as their own presets ("ALEXA 35 Open Gate" and "KOMODO 6K"), before "Custom". A unit test pins the three sizes and one field of view (35 mm on the ALEXA 35 width: 43.59 degrees horizontal). The sizes were read from web search summaries of those pages on 2026-11-29; the PDF and spec pages themselves were not opened. A maker's recording modes (4K 16:9, 3.8K and so on) use smaller areas of the same sensor and are not presets.
+
+Known limit, unchanged: the app fits the frame to the sensor width and derives its height from the aspect, so an aspect taller than the sensor (KOMODO at 16:9 needs 15.20 mm of a 14.26 mm sensor) reports a frame height the sensor does not have. Full frame at 1:1 already did the same before this change.
+
 ## Box test (task 11), already measured
 
 The synthetic box test checks the lens math against a box of known size rendered through the app's frame grab. Chromium and WebKit agree.

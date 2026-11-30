@@ -52,4 +52,15 @@ describe("applyLens", () => {
     const s35 = sensor("super-35");
     expect(lensFov(35, s35, 16 / 9).hfovDeg).toBeLessThan(lensFov(35, FF, 16 / 9).hfovDeg);
   });
+  it("super_35_stays_the_film_gate_and_makers_sizes_are_their_own_presets", () => {
+    // Checked 2026-11-29: ARRI ALEXA 35 Open Gate 27.99 x 19.22 mm, RED KOMODO 6K 27.03 x 14.26 mm. They disagree
+    // with each other and with the gate, so the plan keeps the gate figure and lists the makers' sizes beside it.
+    expect(sensor("super-35")).toMatchObject({ widthMm: 24.89, heightMm: 18.66 });
+    expect(sensor("alexa-35-open-gate")).toMatchObject({ widthMm: 27.99, heightMm: 19.22 });
+    expect(sensor("komodo-6k")).toMatchObject({ widthMm: 27.03, heightMm: 14.26 });
+    // 35 mm on the ALEXA 35 Open Gate width: 2 * atan(27.99 / 70) = 43.59 degrees horizontal.
+    expect(lensFov(35, sensor("alexa-35-open-gate"), 16 / 9).hfovDeg).toBeCloseTo(43.59, 2);
+    // Custom stays last, so the select keeps its order: gate presets, makers, custom.
+    expect(SENSORS[SENSORS.length - 1]!.id).toBe("custom");
+  });
 });

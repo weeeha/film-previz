@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Status, 2026-11-29.** 30 of 42 steps are ticked, from the code, tests and notes on `build/film-previz`. Open: all of P4-1 (the draft gate was skipped on the owner's instruction, see `docs/decisions-2026-11-21.md`), and P4-6 steps 1 to 4 and 7. The states walk runs again but does not yet capture the phase 4 states, no `unslop` audit of the phase 4 screens or of `floor-plan.png` was written, the hand check on the 2M set was run as the scripted tour (`?tour=1&set=2m`, Chrome and Safari, see `notes/browser-tour-2026-11-29.md`) and not by hand, and it does not drag a stand-in or set the axis, and the owner has not looked at a floor plan.
+
 **Goal:** Place capsule stand-ins on the set floor, read how large they are in the frame, save them with each shot, and export a top-down floor plan with numbered cameras.
 
 **Architecture:** Stand-ins are a working set on the Stage, the same way the lens and pose are: saving a shot copies the set into the shot record, opening a shot replaces the set. Pure maths (frame readout, mesh slicing, plan layout) lives apart from three.js meshes and from DOM panels, so it is unit tested without a browser. The floor plan is a section cut of the collider mesh drawn on a 2D canvas and added to the export zip as a PNG.
@@ -113,7 +115,7 @@ export function createStandInSet(): StandInSet;
 
 - `ShotCapture` gains `standIns: StandIn[]`. `buildShot` writes a deep copy of it and no longer reads `previous.standIns`.
 
-- [ ] **Step 1: Write the failing tests in `tests/standIns.test.ts`.** Full frame is `{ widthMm: 36, heightMm: 24 }`, aspect `16 / 9`, a stand-in at `[0, 0, -5]`, camera at heading 0, pitch 0, roll 0.
+- [x] **Step 1: Write the failing tests in `tests/standIns.test.ts`.** Full frame is `{ widthMm: 36, heightMm: 24 }`, aspect `16 / 9`, a stand-in at `[0, 0, -5]`, camera at heading 0, pitch 0, roll 0.
 
 ```ts
 test("readout_matches_the_plan_value", () => {
@@ -150,10 +152,10 @@ test("set_clamps_and_copies", () => {
 });
 ```
 
-- [ ] **Step 2: Run `npm test -- standIns` and see them fail** because the module does not exist.
-- [ ] **Step 3: Implement `src/model/standIns.ts`.** `standInReadout` builds a `PerspectiveCamera` with `applyLens` and `applyPose`, projects the feet point and the top point, and reports the distance between the two projected points as a percent of frame height (NDC y spans 2, x spans 2 times the aspect in the same units). `headPct` is `heightPct * headHeightM / heightM`. A point with camera-space z at or in front of zero means "behind-camera" when both points are behind, otherwise "partly-out". Both points inside the frame is "in-frame", both outside on the same side is "out-of-frame".
-- [ ] **Step 4: Plant the fault.** Use `sensor.heightMm` in place of `sensor.widthMm / aspect`; `readout_matches_the_plan_value` must fail with about 72.9. Revert.
-- [ ] **Step 5: Add to `tests/shotRecord.test.ts`:**
+- [x] **Step 2: Run `npm test -- standIns` and see them fail** because the module does not exist.
+- [x] **Step 3: Implement `src/model/standIns.ts`.** `standInReadout` builds a `PerspectiveCamera` with `applyLens` and `applyPose`, projects the feet point and the top point, and reports the distance between the two projected points as a percent of frame height (NDC y spans 2, x spans 2 times the aspect in the same units). `headPct` is `heightPct * headHeightM / heightM`. A point with camera-space z at or in front of zero means "behind-camera" when both points are behind, otherwise "partly-out". Both points inside the frame is "in-frame", both outside on the same side is "out-of-frame".
+- [x] **Step 4: Plant the fault.** Use `sensor.heightMm` in place of `sensor.widthMm / aspect`; `readout_matches_the_plan_value` must fail with about 72.9. Revert.
+- [x] **Step 5: Add to `tests/shotRecord.test.ts`:**
 
 ```ts
 test("update_keeps_the_stage_stand_ins", () => {
@@ -164,8 +166,8 @@ test("update_keeps_the_stage_stand_ins", () => {
 });
 ```
 
-- [ ] **Step 6: Change `ShotCapture` and `buildShot`**, pass `standIns: []` from `src/ui/stage.ts` for now, run `npm run typecheck && npm test`. Expected: all pass.
-- [ ] **Step 7: Commit.** `git commit -m "Add stand-in readout maths, working set and shot record field"`
+- [x] **Step 6: Change `ShotCapture` and `buildShot`**, pass `standIns: []` from `src/ui/stage.ts` for now, run `npm run typecheck && npm test`. Expected: all pass.
+- [x] **Step 7: Commit.** `git commit -m "Add stand-in readout maths, working set and shot record field"`
 
 ---
 
@@ -203,7 +205,7 @@ export function createStandInsPanel(
 - "Add stand-in" puts the figure on the floor 3 m in front of the shot camera, facing the camera. If `pickFloor` finds nothing there, 3 m in front on y = 0.
 - Pointer down on a figure in the viewport selects it and starts a floor drag; the walk controls ignore that gesture. Every value is also editable from the panel fields, so a keyboard alone can place a figure.
 
-- [ ] **Step 1: Write `tests/e2e/stand-ins.spec.ts`** (Chromium and WebKit, skips with a clear message when `scenes/` is empty). Use the 500k set, confirm the scale through the store helper the other specs use.
+- [x] **Step 1: Write `tests/e2e/stand-ins.spec.ts`** (Chromium and WebKit, skips with a clear message when `scenes/` is empty). Use the 500k set, confirm the scale through the store helper the other specs use.
 
 ```ts
 test("add_shows_the_readout", ...);          // Add stand-in; row reads "Person A"; pct text matches /\d+\.\d% of frame height/; hint matches "1.75 m tall, 3.0 m away"
@@ -216,13 +218,13 @@ test("opening_a_shot_replaces_the_working_set", ...);  // save shot 1 with two f
 test("stand_ins_survive_a_reload", ...);     // reload, reopen the file, open shot 1: same labels, positions within 0.001
 ```
 
-- [ ] **Step 2: Run the spec and see it fail** on the missing "Add stand-in" button.
-- [ ] **Step 3: Implement `Viewer.pickFloor` and `StandInFigures`.**
-- [ ] **Step 4: Implement the panel from the approved draft** and wire `src/ui/stage.ts`: replace the "Later step" section; `saveShotRecord` passes `set.list()`; `openShot` calls `set.replace(rec.standIns)`; a change of scene calls `set.replace([])`; the readouts repaint on every lens, pose or set change.
-- [ ] **Step 5: Extend the restore test in `tests/e2e/save-restore.spec.ts`:** a shot saved with one figure restores with a mean absolute pixel difference under 2 of 255 against its stored grab.
-- [ ] **Step 6: Measure how a figure sits among splats** and write the result in `notes/phase-4-results.md`: stand a figure behind the chair of the synthetic set and record whether the chair's splats hide the covered part in the grab. If they do not, record it as a known limit and keep going. It is not a blocker.
-- [ ] **Step 7: Plant the fault.** Put the selection ring on the default layer; `grab_is_the_same_with_and_without_selection` must fail. Revert.
-- [ ] **Step 8: Run `npm run typecheck && npm test && npm run test:e2e`.** Expected: all pass in both browsers. Commit. `git commit -m "Add stand-in figures, panel, floor drag, save and restore"`
+- [x] **Step 2: Run the spec and see it fail** on the missing "Add stand-in" button.
+- [x] **Step 3: Implement `Viewer.pickFloor` and `StandInFigures`.**
+- [x] **Step 4: Implement the panel from the approved draft** and wire `src/ui/stage.ts`: replace the "Later step" section; `saveShotRecord` passes `set.list()`; `openShot` calls `set.replace(rec.standIns)`; a change of scene calls `set.replace([])`; the readouts repaint on every lens, pose or set change.
+- [x] **Step 5: Extend the restore test in `tests/e2e/save-restore.spec.ts`:** a shot saved with one figure restores with a mean absolute pixel difference under 2 of 255 against its stored grab.
+- [x] **Step 6: Measure how a figure sits among splats** and write the result in `notes/phase-4-results.md`: stand a figure behind the chair of the synthetic set and record whether the chair's splats hide the covered part in the grab. If they do not, record it as a known limit and keep going. It is not a blocker.
+- [x] **Step 7: Plant the fault.** Put the selection ring on the default layer; `grab_is_the_same_with_and_without_selection` must fail. Revert.
+- [x] **Step 8: Run `npm run typecheck && npm test && npm run test:e2e`.** Expected: all pass in both browsers. Commit. `git commit -m "Add stand-in figures, panel, floor drag, save and restore"`
 
 ---
 
@@ -266,7 +268,7 @@ export function drawFloorPlan(ctx: CanvasRenderingContext2D, plan: FloorPlan, t:
 export function floorPlanPng(plan: FloorPlan, widthPx?: number): Uint8Array;   // canvas.toDataURL, as frameGrab.ts does
 ```
 
-- [ ] **Step 1: Write the failing tests in `tests/floorPlan.test.ts`.**
+- [x] **Step 1: Write the failing tests in `tests/floorPlan.test.ts`.**
 
 ```ts
 test("slice_of_a_box_is_its_outline", ...);   // a 6 x 8 x 3 m box of 12 triangles cut at 1.0: 8 segments, total length 28 m, every end on the rectangle x = +-3, z = +-4
@@ -284,11 +286,11 @@ test("unconfirmed_scale_throws", ...);       // message contains "scale not conf
 test("no_collider_has_no_walls", ...);       // hasCollider false, walls empty, bounds still cover cameras and stand-ins
 ```
 
-- [ ] **Step 2: Run `npm test -- floorPlan`** and see the failures.
-- [ ] **Step 3: Implement `sliceTriangles`, `buildFloorPlan` and `planTransform`.** Shot heading in the three.js world: heading 0 with `frontHeadingDeg` 0 looks along -z, clockwise from above, the convention `src/camera/pose.ts` already uses. Read it there; do not invent a second one.
-- [ ] **Step 4: Plant the fault.** Negate x in `toPx`; `plan_is_not_mirrored` must fail. Revert.
-- [ ] **Step 5: Implement `drawFloorPlan` and `floorPlanPng`** to the approved sample: white page, black 3 px walls, grey 1.5 px low cut, camera circles with the number inside and a wedge of the shot's `hfovDeg` 1.2 m long, stand-in circles with a facing tick and "label (shots 1, 2)", markers as crosses with labels, the dashed axis with its label, the "Front" arrow, a 1 m scale bar, the title line, and "No collider mesh was loaded, so walls are not drawn." when `hasCollider` is false. Colours are fixed; the plan does not follow the interface theme.
-- [ ] **Step 6: Run `npm run typecheck && npm test`.** Expected: all pass. Commit. `git commit -m "Add floor plan model, layout and drawing"`
+- [x] **Step 2: Run `npm test -- floorPlan`** and see the failures.
+- [x] **Step 3: Implement `sliceTriangles`, `buildFloorPlan` and `planTransform`.** Shot heading in the three.js world: heading 0 with `frontHeadingDeg` 0 looks along -z, clockwise from above, the convention `src/camera/pose.ts` already uses. Read it there; do not invent a second one.
+- [x] **Step 4: Plant the fault.** Negate x in `toPx`; `plan_is_not_mirrored` must fail. Revert.
+- [x] **Step 5: Implement `drawFloorPlan` and `floorPlanPng`** to the approved sample: white page, black 3 px walls, grey 1.5 px low cut, camera circles with the number inside and a wedge of the shot's `hfovDeg` 1.2 m long, stand-in circles with a facing tick and "label (shots 1, 2)", markers as crosses with labels, the dashed axis with its label, the "Front" arrow, a 1 m scale bar, the title line, and "No collider mesh was loaded, so walls are not drawn." when `hasCollider` is false. Colours are fixed; the plan does not follow the interface theme.
+- [x] **Step 6: Run `npm run typecheck && npm test`.** Expected: all pass. Commit. `git commit -m "Add floor plan model, layout and drawing"`
 
 ---
 
@@ -320,13 +322,13 @@ export function locationSheetMarkdown(scene: Scene, shots: Shot[], floorPlan: Fl
 - Location sheet floor plan line, included: `floor-plan.png, cameras numbered as in shot-list.md, action axis: <label>` (or `action axis: not set`). Left out: `not included: scale not confirmed`.
 - Shots export panel row for `floor-plan.png`: "Top-down view with numbered cameras." when it will be included, "Left out until the scale is confirmed." otherwise, and with no collider "Top-down view with numbered cameras. Walls are not drawn without a collider mesh."
 
-- [ ] **Step 1: Write the failing tests.** In `tests/export.test.ts`: `zip_holds_the_floor_plan` (entry `<folder>/floor-plan.png` begins with the PNG signature `89 50 4E 47 0D 0A 1A 0A`), `zip_without_scale_has_no_floor_plan`, `location_sheet_names_the_floor_plan_and_axis`. In `tests/store.test.ts`: `scene_without_action_axis_validates` and `bad_action_axis_is_rejected` (a point with one number). In `tests/e2e/export.spec.ts`: `export_with_floor_plan` (download the zip, decode the PNG in the page, width 2000, and the pixel at shot 1's plan position is not white), `export_without_collider` (zip downloads, PNG present), `export_without_scale` (no PNG, the panel line reads "Left out until the scale is confirmed.").
-- [ ] **Step 2: Run them and see the failures.**
-- [ ] **Step 3: Add the type, the validator branch and the spec line.** The validator accepts a missing or null `actionAxis`.
-- [ ] **Step 4: Implement `Viewer.colliderTriangles`, the zip and location sheet changes, and the Shots export wiring.** The Shots view builds the plan at export time from the open scene, its shots and `viewer.colliderTriangles()`.
-- [ ] **Step 5: Implement the action axis control** in `src/ui/standIns.ts` from the approved draft: "Set action axis" saves `{ label: "<A> to <B>", aM, bM }` on the scene record through the session's store and refreshes the session; "Clear" saves null.
-- [ ] **Step 6: Plant the fault.** Skip the floor plan entry in `buildExportZip`; `zip_holds_the_floor_plan` and `export_with_floor_plan` must fail. Revert.
-- [ ] **Step 7: Run `npm run typecheck && npm test && npm run test:e2e`** with `FILM_CRAFT_SHOT_LIST` set as the README says. Expected: all pass in both browsers. Commit. `git commit -m "Add floor plan to the export, action axis and location sheet line"`
+- [x] **Step 1: Write the failing tests.** In `tests/export.test.ts`: `zip_holds_the_floor_plan` (entry `<folder>/floor-plan.png` begins with the PNG signature `89 50 4E 47 0D 0A 1A 0A`), `zip_without_scale_has_no_floor_plan`, `location_sheet_names_the_floor_plan_and_axis`. In `tests/store.test.ts`: `scene_without_action_axis_validates` and `bad_action_axis_is_rejected` (a point with one number). In `tests/e2e/export.spec.ts`: `export_with_floor_plan` (download the zip, decode the PNG in the page, width 2000, and the pixel at shot 1's plan position is not white), `export_without_collider` (zip downloads, PNG present), `export_without_scale` (no PNG, the panel line reads "Left out until the scale is confirmed.").
+- [x] **Step 2: Run them and see the failures.**
+- [x] **Step 3: Add the type, the validator branch and the spec line.** The validator accepts a missing or null `actionAxis`.
+- [x] **Step 4: Implement `Viewer.colliderTriangles`, the zip and location sheet changes, and the Shots export wiring.** The Shots view builds the plan at export time from the open scene, its shots and `viewer.colliderTriangles()`.
+- [x] **Step 5: Implement the action axis control** in `src/ui/standIns.ts` from the approved draft: "Set action axis" saves `{ label: "<A> to <B>", aM, bM }` on the scene record through the session's store and refreshes the session; "Clear" saves null.
+- [x] **Step 6: Plant the fault.** Skip the floor plan entry in `buildExportZip`; `zip_holds_the_floor_plan` and `export_with_floor_plan` must fail. Revert.
+- [x] **Step 7: Run `npm run typecheck && npm test && npm run test:e2e`** with `FILM_CRAFT_SHOT_LIST` set as the README says. Expected: all pass in both browsers. Commit. `git commit -m "Add floor plan to the export, action axis and location sheet line"`
 
 ---
 
@@ -340,8 +342,8 @@ export function locationSheetMarkdown(scene: Scene, shots: Shot[], floorPlan: Fl
 - [ ] **Step 2: Run the `unslop` audit** on the Stage and Shots screenshots and on one exported `floor-plan.png`. Write the fix list with a ruling per item, fix, rerun the affected tests.
 - [ ] **Step 3: Check by hand on a real GPU in the Browser pane:** open the 2M set, confirm the scale, add two stand-ins, drag one, save two shots from different sides, set the axis, export, open `floor-plan.png`. Record in `notes/phase-4-results.md` what was seen, with the plan image path (git-ignored).
 - [ ] **Step 4: Check the stand-ins part of criterion 6** on the saved frame, and the old task 22 check: camera numbers on the plan equal the shot numbers in `shot-list.md`.
-- [ ] **Step 5: Update `README.md`** (stand-ins and floor plan move out of "Not built yet") and replace the phase 4 outline in `docs/implementation-plan.md` with a line pointing here.
-- [ ] **Step 6: Final run:** `npm run typecheck && npm test && npm run test:e2e`, `git ls-files | grep -E '\.(png|jpg|ply|spz|glb)$'` returns nothing. Commit. `git commit -m "Phase 4 audit, notes and README"`
+- [x] **Step 5: Update `README.md`** (stand-ins and floor plan move out of "Not built yet") and replace the phase 4 outline in `docs/implementation-plan.md` with a line pointing here.
+- [x] **Step 6: Final run:** `npm run typecheck && npm test && npm run test:e2e`, `git ls-files | grep -E '\.(png|jpg|ply|spz|glb)$'` returns nothing. Commit. `git commit -m "Phase 4 audit, notes and README"`
 - [ ] **Step 7: Owner check.** The owner looks at one exported floor plan and says whether the drawing is usable for film-craft's 180 degree line check. The answer goes in `notes/phase-4-results.md`.
 
 ---

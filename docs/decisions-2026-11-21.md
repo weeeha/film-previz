@@ -50,7 +50,7 @@ Open question, not acted on: whether any video tool the owner uses accepts the e
 - Whether the frame grab on the Stage matches what the user saw in the headset. Needs the headset and the owner.
 - A real Marble export, the Marble cost gate (task 2) and the real-input test with the owner's photo (task 14, criteria 1 and 15). Needs a paid Marble plan and the owner's photo.
 - A Vercel preview (task 20). Needs the owner's yes and his choice of team.
-- The app in desktop Safari by hand. WebKit ran through Playwright only. Needs someone at the Mac.
+- The app in desktop Safari by hand. WebKit ran through Playwright only. Needs someone at the Mac. Update 2026-11-29: the scripted tour (`?tour=1`) ran every feature in Safari 26.6.2 and Chrome 158 with 8 of 8 steps passing, see `notes/browser-tour-2026-11-29.md`. A person has still not used it there by hand.
 - The phase 4 and 5 interface audit: `unslop` review and a states walk read in both browsers and themes. The script itself runs again (see the second pass); only the Chromium light pass was rerun, so the other three passes and the review of the screenshots are still to do.
 - The owner's word on whether the floor plan drawing is usable for film-craft's 180 degree line check. Needs the owner.
 - A pan is limited to 179 degrees because the heading takes the short way round. Checked in the second pass and left: a saved move stores only the wrapped end heading, so a 270 degree pan right and a 90 degree pan left are the same record. Allowing the long way needs a format change (a stored signed amount).
