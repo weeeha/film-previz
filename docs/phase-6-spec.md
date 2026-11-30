@@ -119,7 +119,7 @@ type Scene = {
 
 ### 4.3 "Made with" on Scenes
 
-A select with id `made-with` sits in the file block of Scenes, under the collider line. Its label is "Made with". It acts at once, without "Save details", because it changes the view.
+A select with id `made-with` sits in the file block of Scenes, under the collider line. (As built: it sits in Scene details, before Front direction. Under the collider line it pushed Open Stage off the first screen at 1440 by 900; see `notes/phase-6-results.md`.) Its label is "Made with". It acts at once, without "Save details", because it changes the view.
 
 | Option label | `madeWith` | `importFrame` |
 |---|---|---|
