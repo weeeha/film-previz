@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { HELPER_LAYER, type Viewer } from "../viewer/scene";
-import type { ScalePanel } from "./scalePanel";
+import { NO_SURFACE, type ScalePanel } from "./scalePanel";
 import type { ScaleStore } from "../scale/store";
 import { heightPresetsState } from "../scale/scale";
 import type { Marker } from "../model/types";
@@ -21,8 +21,8 @@ export type Markers = {
 };
 
 /**
- * Named points on the collider, for "2.5 m from the door" in the shot list. A marker is picked the same way a scale
- * mark is (Viewer.pickCollider through the walk camera) and drawn with the same helper-layer spheres. Metres need a
+ * Named points on the set, for "2.5 m from the door" in the shot list. A marker is picked the same way a scale
+ * mark is (Viewer.pickSurface through the walk camera: the collider, else the splats) and drawn with the same helper-layer spheres. Metres need a
  * confirmed scale, so the tool is off until then. The raw (content-local) point is kept in memory so a later change
  * of scale moves the metric position with the room.
  */
@@ -103,10 +103,10 @@ export function createMarkers(viewer: Viewer, panel: ScalePanel, scale: ScaleSto
 
   function paintEnabled(): void {
     const ok = heightPresetsState(scale.get()).enabled;
-    const hasCollider = viewer.hasCollider;
-    addBtn.disabled = !ok || !hasCollider || waiting || pending !== null;
+    const canPick = viewer.canPick;
+    addBtn.disabled = !ok || !canPick || waiting || pending !== null;
     if (waiting || pending) return;
-    if (!hasCollider) msg.textContent = "Markers need the collider mesh. Choose a collider GLB first.";
+    if (!canPick) msg.textContent = "Open a scene file to place markers.";
     else if (!ok) msg.textContent = "Confirm the scale first, so a marker has a position in metres.";
     else if (msg.dataset.note) msg.textContent = msg.dataset.note;
     else msg.textContent = "";
@@ -136,8 +136,9 @@ export function createMarkers(viewer: Viewer, panel: ScalePanel, scale: ScaleSto
     const d = down; down = null;
     if (!waiting || !d) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP_PX) return; // a drag is looking around
-    const p = viewer.pickCollider(e.clientX, e.clientY);
-    if (!p) { msg.textContent = "No surface under that click. Click on the room surfaces."; return; }
+    const hit = viewer.pickSurface(e.clientX, e.clientY);
+    if (!hit) { msg.textContent = NO_SURFACE; return; }
+    const p = hit.point;
     waiting = false;
     pending = p;
     const w = viewer.content.localToWorld(p.clone());

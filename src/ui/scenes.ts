@@ -227,7 +227,7 @@ export function createScenes(
     }
     const saved = rec?.colliderFile;
     if (saved) return el("p", { className: "meta", id: "collider-line" }, "Collider mesh: ", mono(saved.name), ", not loaded in this session. Choose it again to mark points. Files stay on this computer.");
-    return el("p", { className: "meta", id: "collider-line" }, "No collider mesh. Marking a distance and placing markers need one. Files stay on this computer.");
+    return el("p", { className: "meta", id: "collider-line" }, "No collider mesh. Marks land on the splats, a few centimetres in front of surfaces. Files stay on this computer.");
   }
 
   function noticeEl(n: Notice): HTMLElement {

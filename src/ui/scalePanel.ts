@@ -3,10 +3,14 @@ import { HELPER_LAYER, type Viewer } from "../viewer/scene";
 import { scaleFromReference, manualScale, noScale, type SceneScale } from "../scale/scale";
 import { sceneScale, type ScaleStore } from "../scale/store";
 import { loadScale, saveScale } from "../scale/persist";
+import type { PickedOn } from "../model/types";
 
 export const FIGURE_HEIGHT_M = 1.75;
 const MARKER_RADIUS_M = 0.04;
 const CLICK_SLOP_PX = 4;
+/** Shown while no collider is loaded, so marks land on the splats. Phase 0 measured the bias on the synthetic room. */
+export const ON_SPLATS = "Marking on the splats. Points land 1 to 5 cm in front of surfaces, so mark a long distance such as a door.";
+export const NO_SURFACE = "No surface under that click. Click where the set is dense, such as a wall or the floor.";
 
 type Mode = "idle" | "marking" | "measuring";
 
@@ -51,6 +55,7 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
   let mode: Mode = "idle";
   let hash: string | null = null;
   let marks: THREE.Vector3[] = []; // content-local (raw) points of the two marked points
+  let marksOn: PickedOn[] = []; // what each mark landed on
   let measurePicks: THREE.Vector3[] = [];
   let figure: THREE.Mesh | null = null;
   let figureXZ: [number, number] | null = null;
@@ -112,12 +117,13 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
   }
 
   function refresh(): void {
-    const hasCollider = viewer.hasCollider;
-    markBtn.disabled = !hasCollider;
+    const canPick = viewer.canPick;
+    markBtn.disabled = !canPick;
     applyBtn.disabled = marks.length !== 2;
-    if (!hasCollider) msg.textContent = "Marking needs the collider mesh. Choose a collider GLB first.";
+    if (!canPick) msg.textContent = "Open a scene file to mark a known distance.";
+    else if (!viewer.hasCollider && mode === "idle" && marks.length === 0 && store.get().source === "none") msg.textContent = ON_SPLATS;
     else if (mode === "idle" && marks.length === 0 && store.get().source === "none") msg.textContent = "Press Mark two points, then click the floor at the base of the object and the top of it.";
-    else if (msg.textContent?.startsWith("Marking needs")) msg.textContent = "";
+    else if (msg.textContent === ON_SPLATS || msg.textContent?.startsWith("Open a scene file")) msg.textContent = "";
   }
 
   function clearMarkers(): void {
@@ -163,9 +169,10 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
   }
 
   // ----- picking -----
-  function onPick(p: THREE.Vector3): void {
+  function onPick(p: THREE.Vector3, on: PickedOn): void {
     if (mode === "marking") {
       marks.push(p);
+      marksOn.push(on);
       addMarker(p);
       if (marks.length === 2) {
         mode = "idle";
@@ -200,18 +207,19 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
     const d = down; down = null;
     if (!d || mode === "idle" || suspended) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP_PX) return; // a drag is looking around
-    const p = viewer.pickCollider(e.clientX, e.clientY);
-    if (!p) { msg.textContent = "No surface under that click. Click on the room surfaces."; return; }
-    onPick(p);
+    const hit = viewer.pickSurface(e.clientX, e.clientY);
+    if (!hit) { msg.textContent = NO_SURFACE; return; }
+    onPick(hit.point, hit.on);
   };
   dom.addEventListener("pointerdown", onDown);
   dom.addEventListener("pointerup", onUp);
 
   // ----- actions -----
   markBtn.addEventListener("click", () => {
-    if (!viewer.hasCollider) { refresh(); return; }
+    if (!viewer.canPick) { refresh(); return; }
     mode = "marking";
     marks = [];
+    marksOn = [];
     measurePicks = [];
     clearMarkers();
     delete measureLine.dataset.m;
@@ -239,7 +247,8 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
       const factor = scaleFromReference(measuredRaw, knownM);
       const lower = a.y <= b.y ? a : b;
       const groundOffsetM = factor * lower.y;
-      const rec = manualScale(factor, groundOffsetM, { label: label.value.trim() || "reference", knownLengthM: knownM, measuredRaw }, new Date().toISOString());
+      const pickedOn: PickedOn = marksOn.includes("splat") ? "splat" : "collider";
+      const rec = manualScale(factor, groundOffsetM, { label: label.value.trim() || "reference", knownLengthM: knownM, measuredRaw, pickedOn }, new Date().toISOString());
       viewer.setScale(factor, groundOffsetM, true);
       placeFigure(figureBeside(viewer.content.localToWorld(lower.clone())));
       let saveError = "";
@@ -270,7 +279,7 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
   const unsub = store.subscribe(paintScale);
 
   function resetView(): void {
-    mode = "idle"; marks = []; measurePicks = []; clearMarkers(); removeFigure(); figureXZ = null;
+    mode = "idle"; marks = []; marksOn = []; measurePicks = []; clearMarkers(); removeFigure(); figureXZ = null;
     raw.dd.textContent = "Not marked"; delete raw.dd.dataset.value;
     factorOut.dd.textContent = "Not set"; check.dd.textContent = "Not measured"; delete check.dd.dataset.m;
     measureLine.textContent = ""; delete measureLine.dataset.m;

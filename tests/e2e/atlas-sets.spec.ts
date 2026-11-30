@@ -140,3 +140,64 @@ test("made_with_is_locked_once_a_shot_is_saved", async ({ page }) => {
   await expect(page.locator("#made-with")).toBeDisabled();
   await expect(page.locator("#made-with-hint")).toHaveText("Fixed once the scale is confirmed or a shot is saved.");
 });
+
+// ----- P6-5: marking on the splats when there is no collider -----
+
+/** pickedOn of the stored scene record, read from the store: the session copy can be older than a scale confirmed after loading. */
+const savedPickedOn = (page: Page) => page.evaluate(async () => {
+  const s = (window as unknown as { __session: { scene(): { id: string } | null; store(): Promise<{ getScene(id: string): Promise<{ scale: { reference: { pickedOn?: string } | null } } | null> }> } }).__session;
+  const id = s.scene()?.id;
+  return id ? ((await (await s.store()).getScene(id))?.scale.reference?.pickedOn ?? null) : null;
+});
+
+test("scale_marked_on_the_splats_without_a_collider", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, { splat: yupSplat });
+  await page.selectOption("#made-with", "atlas");
+  await expect(page.locator("#scale-mark")).toBeEnabled();
+  await expect(page.locator("#scale-msg")).toHaveText("Marking on the splats. Points land 1 to 5 cm in front of surfaces, so mark a long distance such as a door.");
+  await markDoor(page, "2.00");
+  const factor = await factorShown(page);
+  expect(Math.abs(factor - EXPECTED_FACTOR)).toBeLessThan(0.1);
+  await expect.poll(() => savedPickedOn(page)).toBe("splat");
+  // For notes/phase-6-results.md: the factor and the cost of one splat pick through the middle of the view.
+  const ms = await page.evaluate(() => {
+    const v = (window as unknown as { __viewer: { renderer: { domElement: HTMLElement }; pickSurface(x: number, y: number): unknown } }).__viewer;
+    const r = v.renderer.domElement.getBoundingClientRect();
+    const t = performance.now();
+    v.pickSurface(r.left + r.width / 2, r.top + r.height / 2);
+    return performance.now() - t;
+  });
+  console.log(`MEASURED ${test.info().project.name}: factor ${factor.toFixed(3)} against ${EXPECTED_FACTOR.toFixed(3)} on the collider, one splat pick ${ms.toFixed(0)} ms`);
+});
+
+test("splat_miss_says_so_and_keeps_the_first_mark", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, { splat: yupSplat });
+  await page.selectOption("#made-with", "atlas");
+  await page.click("#scale-mark");
+  await clickLocal(page, toLocal(aims().base));
+  // The room is closed, so a real miss cannot be aimed: the next pick misses through a stub.
+  await page.evaluate(() => {
+    const v = (window as unknown as { __viewer: { pickSurface: (...a: unknown[]) => unknown } }).__viewer;
+    const real = v.pickSurface.bind(v);
+    let once = true;
+    v.pickSurface = (...a: unknown[]) => (once ? ((once = false), null) : real(...a));
+  });
+  await clickLocal(page, toLocal(aims().top));
+  await expect(page.locator("#scale-msg")).toHaveText("No surface under that click. Click where the set is dense, such as a wall or the floor.");
+  await clickLocal(page, toLocal(aims().top));
+  await expect(page.locator("#scale-raw")).toContainText("units"); // two marks: the miss did not count
+});
+
+test("picked_on_follows_the_surface_used", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, { splat: yupSplat });
+  await page.selectOption("#made-with", "atlas");
+  await page.setInputFiles("#collider-file", yupCollider);
+  await expect(page.locator("#scene-status")).toHaveAttribute("data-collider-triangles", /^\d+$/, { timeout: 30_000 });
+  await expect(page.locator("#scale-msg")).not.toContainText("Marking on the splats");
+  await markDoor(page, "2.00");
+  expect(Math.abs((await factorShown(page)) - EXPECTED_FACTOR)).toBeLessThan(0.02);
+  await expect.poll(() => savedPickedOn(page)).toBe("collider");
+});
