@@ -53,7 +53,7 @@ test("audit_fixes_first_screen_footer_rows_page_scroll_size_select_and_ground_te
       v.renderer.domElement.scrollIntoView({ block: "center" });
       return v.localToClient(p);
     }, p);
-    await page.mouse.click(c.x, c.y);
+    await page.mouse.click(Math.round(c.x), Math.round(c.y)); // whole pixels: WebKit truncates a fractional mouse point
   };
   await page.click("#scale-mark");
   await clickLocal(toLocal([truth.door.centreX, 0, faceZ + 0.05]));

@@ -4,7 +4,7 @@
 
 **Idea.** Generate a set once in World Labs Marble and walk it in the browser, where a virtual camera follows real focal length and sensor math. Each saved shot exports as a frame grab plus its camera data in a shot list.
 
-**Built.** A working browser tool on a synthetic test room: scene loading and scale marking, a lens-accurate shot camera, stand-ins, camera moves, a floor plan and the shot list export. Quest 3 code exists but has not run on a headset, and nothing has run on a real Marble export yet. Started with a spec and plan on Oct 27 to Oct 30, 2026; the app was built on Nov 1 and Nov 20 to 22.
+**Built.** A working browser tool on a synthetic test room: scene loading and scale marking, a lens-accurate shot camera, stand-ins, camera moves, a floor plan and the shot list export. Quest 3 code exists but has not run on a headset, and nothing has run on a real Marble or Atlas file yet. Started with a spec and plan on Oct 27 to Oct 30, 2026; the app was built on Nov 1 and Nov 20 to 22.
 
 **Decision.** The splat is for looking and a separate collider mesh is for picking, instead of raycasting against the splat. Spark's documentation does not describe raycasting against splats (unverified), so floor and wall hits go through the invisible mesh.
 
@@ -16,7 +16,7 @@ Walk a generated set before a shoot. Give a world model a location description, 
 
 ## How a session works
 
-1. Generate a set once in World Labs Marble from text, a photo or a still, and export it.
+1. Make a set once outside the app and save the splat file: in World Labs Atlas (since phase 6, as Marble closes on 2027-01-08), or any tool that writes SPZ or PLY.
 2. Load the exported scene in the browser and set its scale (for example, mark a door as 2 m).
 3. Place the camera. Pick a focal length and sensor size, set the height, aim.
 4. Block simple stand-in figures where the actors stand.
@@ -34,7 +34,7 @@ npm run dev
 
 The app opens at `http://localhost:5185`. The port is fixed. Chrome and Safari both work, and both need WebGL 2. Windows narrower than 900 px show a message instead of the tool.
 
-You do not need a Marble export to try it. `npm run make-set` writes a synthetic test room into `scenes/` (splats at two sizes, a collider mesh and a file of true measurements). The room is invented, and the files stay out of git.
+You do not need a real set to try it. `npm run make-set` writes a synthetic test room into `scenes/` (splats at two sizes, a collider mesh, a y-up copy of the 500k set and its collider, and a file of true measurements). The room is invented, and the files stay out of git.
 
 The three views, in the order a person uses them:
 
@@ -62,10 +62,11 @@ Built since the first version (2026-11-21), each with tests on the synthetic roo
 - The top-down floor plan in the export (`floor-plan.png`), with numbered cameras and an optional action axis
 - Camera moves: push-in, pull-out, pan, tilt, track and handheld, with a preview and an end frame in the export
 - Quest 3 code: an Enter VR button, thumbstick movement and placing shots from the headset. None of it has run on a headset
+- Atlas sets (phase 6): a "Made with" choice on Scenes reads a file in OpenCV axes (Marble) or y-up axes (Atlas, from its docs), and without a collider mesh the scale is marked on the splats. Marble and its API close on 2027-01-08 ([World Labs notice](https://docs.worldlabs.ai/discontinuation.md)). Results: `notes/phase-6-results.md`
 
 Not done yet:
 
-- A test with a real Marble export (everything so far ran on the synthetic room)
+- A test with a real Atlas file: whether it opens upright with "Atlas (y up)" is from the Atlas docs only (everything so far ran on the synthetic room, including its y-up copy)
 - Any check on a Quest 3 headset (list in `notes/xr-results.md`)
 - Desktop Safari and Chrome by hand: the scripted tour ran in both (8 of 8 steps), but hover, dark mode, drag and the reference compare were not tried there
 - The items under "Postponed" in `docs/decisions-2026-11-21.md`
@@ -76,7 +77,7 @@ Not done yet:
  text / photo / still
         |
         v
-  World Labs Marble  ---- generated once, exported (splats + collider mesh)
+  World Labs Atlas, or any splat tool  ---- made once, saved (splats, collider mesh if any)
         |
         v
   local scene files (SPZ or PLY, GLB) ---- stay on disk, never in git
@@ -107,7 +108,7 @@ Lens-accurate describes the virtual camera: it follows the real relation between
 
 ## Out of scope
 
-- Generating the world inside this app (Marble runs outside it, or through its API in a later step)
+- Generating the world inside this app (Atlas or another tool runs outside it, and the browser never calls it)
 - Genie 3 and Runway GWM Worlds 2, which have no public API
 - Final video rendering, lip sync, animated characters, rigged actors
 - Matching a real location to survey accuracy
@@ -124,7 +125,7 @@ This repo feeds [film-craft](https://github.com/weeeha/film-craft), the owner's 
 
 ## Budget
 
-$0 until the owner approves paid tools. The plan marks every step that costs money. The first one is the Marble export, which needs a paid Marble plan.
+$0 until the owner approves paid tools. The plan marks every step that costs money. The first one is a real Atlas set: one draft reconstruction costs 500 credits ($0.50, Atlas docs read 2026-11-29), plus steps the docs do not price.
 
 ## Repository rules
 

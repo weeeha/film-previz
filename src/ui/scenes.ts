@@ -4,7 +4,7 @@ import { sha256Bytes } from "../scale/persist";
 import { appStore, type OpenResult } from "../model/store";
 import { sceneScale, type ScaleStore } from "../scale/store";
 import { heightPresetsState } from "../scale/scale";
-import { SOURCE_KINDS, type Scene } from "../model/types";
+import { SOURCE_KINDS, madeWithOf, type ImportFrame, type MadeWith, type Scene } from "../model/types";
 import { el, labelled } from "./dom";
 import { createMarkers } from "./markers";
 import { classifyLoadError, fileKind, formatOf, megabytes, sizeText } from "./loadError";
@@ -129,6 +129,63 @@ export function createScenes(
   const aside = el("aside", {}, el("h2", { id: "h-details", className: "panel-title" }, "Scene details"), side);
   aside.setAttribute("aria-labelledby", "h-details");
 
+  // ----- the tool and the axes of the file -----
+  // One choice sets both. It acts at once, because it turns the room in the preview.
+  const MADE_WITH_OPTIONS: Array<{ value: string; label: string; madeWith: MadeWith; frame: ImportFrame }> = [
+    { value: "marble", label: "Marble (OpenCV axes, y down)", madeWith: "marble", frame: "opencv" },
+    { value: "atlas", label: "Atlas (y up)", madeWith: "atlas", frame: "y-up" },
+    { value: "other-yup", label: "Other, y up", madeWith: "other", frame: "y-up" },
+    { value: "other-opencv", label: "Other, y down (OpenCV axes)", madeWith: "other", frame: "opencv" },
+  ];
+  const madeWithSel = el("select", { id: "made-with" });
+  for (const o of MADE_WITH_OPTIONS) madeWithSel.append(el("option", { value: o.value }, o.label));
+  const madeWithHint = el("span", { className: "hint", id: "made-with-hint" });
+  const madeWithNote = el("span", { className: "hint", id: "made-with-note" }, "Atlas axes are taken from its docs and are not yet checked on a real Atlas file.");
+  // In the Scene details aside, next to the front direction (the other orientation setting). In the file block it
+  // pushed Open Stage off the first screen at 1440 by 900 (audit-fixes item 1).
+  const madeWithLabel = labelled("Made with", madeWithSel);
+  madeWithLabel.append(madeWithHint, madeWithNote);
+  side.insertBefore(madeWithLabel, frontIn.closest("label"));
+  let shotCount = 0;
+  const optionFor = (s: Scene) => MADE_WITH_OPTIONS.find((o) => o.madeWith === madeWithOf(s) && o.frame === s.importFrame) ?? MADE_WITH_OPTIONS[0]!;
+
+  function paintMadeWith(): void {
+    if (rec) madeWithSel.value = optionFor(rec).value;
+    const locked = confirmed() || shotCount > 0;
+    madeWithSel.disabled = locked || !attached;
+    madeWithHint.textContent = locked ? "Fixed once the scale is confirmed or a shot is saved." : "If the room looks upside down, change this.";
+    // The Atlas axes come from its docs only; say so until a real Atlas file has been checked.
+    madeWithNote.hidden = madeWithSel.value !== "atlas";
+  }
+
+  async function refreshShotCount(): Promise<void> {
+    if (!rec || !attached) { shotCount = 0; paintMadeWith(); return; }
+    const id = rec.id;
+    const n = (await (await appStore()).listShots(id)).length;
+    if (rec?.id === id) { shotCount = n; paintMadeWith(); }
+  }
+
+  madeWithSel.addEventListener("change", () => {
+    const o = MADE_WITH_OPTIONS.find((x) => x.value === madeWithSel.value);
+    if (!o || !rec || !attached || madeWithSel.disabled) return;
+    const before = rec;
+    const prevFrame = viewer.importFrame;
+    viewer.setImportFrame(o.frame);
+    rec = { ...rec, madeWith: o.madeWith, importFrame: o.frame }; // a render during the save must not put the old value back
+    paintMadeWith();
+    panel.resetMarks();
+    markers.refresh();
+    void updateScene((s) => ({ ...s, madeWith: o.madeWith, importFrame: o.frame })).then((saved) => {
+      if (saved || rec?.id !== before.id) return;
+      // The record still holds the old axes: turn the room back so the view, the select and the record agree.
+      rec = { ...rec, madeWith: before.madeWith, importFrame: before.importFrame };
+      viewer.setImportFrame(prevFrame);
+      paintMadeWith();
+      panel.resetMarks();
+      markers.refresh();
+    });
+  });
+
   // ----- past scenes -----
   const pastBody = el("div", {});
   const past = el("section", {}, el("h2", { id: "h-past", className: "panel-title" }, "Past scenes"), pastBody);
@@ -151,8 +208,9 @@ export function createScenes(
   const mono = (t: string) => el("span", { className: "mono" }, t);
   const confirmed = () => heightPresetsState(scale.get()).enabled;
 
-  async function updateScene(change: (s: Scene) => Scene): Promise<void> {
-    if (!rec) return;
+  /** Saves a change to the open scene's record. Resolves false when it could not be saved (the reason is shown). */
+  async function updateScene(change: (s: Scene) => Scene): Promise<boolean> {
+    if (!rec) return false;
     const id = rec.id;
     try {
       const store = await appStore();
@@ -162,9 +220,11 @@ export function createScenes(
       if (rec && rec.id === id) rec = next;
       await refreshPast();
       if (attached) onSceneRecord(id);
+      return true;
     } catch (e) {
       console.warn("could not save the scene record", e);
       detailsMsg.textContent = "Could not save: " + (e instanceof Error ? e.message : String(e));
+      return false;
     }
   }
 
@@ -189,7 +249,7 @@ export function createScenes(
     }
     const saved = rec?.colliderFile;
     if (saved) return el("p", { className: "meta", id: "collider-line" }, "Collider mesh: ", mono(saved.name), ", not loaded in this session. Choose it again to mark points. Files stay on this computer.");
-    return el("p", { className: "meta", id: "collider-line" }, "No collider mesh. Marking a distance and placing markers need one. Files stay on this computer.");
+    return el("p", { className: "meta", id: "collider-line" }, "No collider mesh. Marks land on the splats, a few centimetres in front of surfaces. Files stay on this computer.");
   }
 
   function noticeEl(n: Notice): HTMLElement {
@@ -213,7 +273,7 @@ export function createScenes(
     } else if (n.kind === "toolarge") {
       box.append(
         el("p", {}, el("strong", {}, "This scene is too large for this computer's memory."), " ", mono(n.file.name), `, ${megabytes(n.file.size)}, stopped the browser.`),
-        el("p", {}, "Export a smaller version from Marble, such as the 2 m or the 500k set, and open that file."),
+        el("p", {}, "Export a smaller version, such as a 500k splat file, and open that file."),
       );
       actions.append(btn("Choose another file", pickSplat, true, "notice-choose"));
     } else {
@@ -280,7 +340,7 @@ export function createScenes(
       } else if (!notice) {
         parts.push(el("div", { className: "dropzone", id: "dropzone" },
           el("h3", {}, "No scene is open"),
-          el("p", { className: "meta wide" }, "Choose an SPZ or PLY file exported from Marble. Add a GLB collider mesh if you have one, so you can mark a known distance. Files stay on this computer."),
+          el("p", { className: "meta wide" }, "Choose an SPZ or PLY splat file, for example from Atlas. Add a GLB collider mesh if you have one: marks on it are more exact. Files stay on this computer."),
           btn("Choose scene file", pickSplat, true, "choose-file"),
           el("p", { className: "hint" }, "You can also drop the file on this page."),
         ));
@@ -296,6 +356,7 @@ export function createScenes(
     aside.hidden = !(sceneShown && rec);
     paintStageLink();
     paintGround();
+    paintMadeWith();
   }
 
   function paintProgress(): void {
@@ -318,7 +379,7 @@ export function createScenes(
     const off = s.groundPlaneOffsetM;
     groundOffset.textContent = !ok ? "None" : Math.abs(off) < 0.0005 ? "Floor was at the origin" : `Floor was ${Math.abs(off).toFixed(3)} m ${off < 0 ? "below" : "above"} the origin`;
   }
-  scale.subscribe(() => { paintStageLink(); paintGround(); });
+  scale.subscribe(() => { paintStageLink(); paintGround(); paintMadeWith(); });
 
   function writeDetails(s: Scene): void {
     nameIn.value = s.name;
@@ -411,6 +472,7 @@ export function createScenes(
       const sha = await sha256Bytes(bytes);
       const store = await appStore();
       const result = await store.openSceneFile({ name: f.name, bytes: f.size, sha256: sha }, opts.forSceneId);
+      viewer.setImportFrame(result.kind === "new" ? result.draft.importFrame : result.scene.importFrame);
       loading = { ...loading!, read: f.size, phase: "parsing" };
       render();
       const splats = await viewer.loadSplat(f, opts.asType);
@@ -455,6 +517,9 @@ export function createScenes(
     await panel.setScene(o.sha);
     const stored = (await store.getScene(scene.id)) ?? scene;
     rec = stored;
+    viewer.setImportFrame(stored.importFrame);
+    shotCount = 0;
+    void refreshShotCount();
     viewer.resetWalkView(stored.frontHeadingDeg, stored.scale.source !== "none" && stored.scale.confirmedAt !== null);
     markers.setScene(stored.markers);
     writeDetails(stored);
@@ -563,6 +628,7 @@ export function createScenes(
         viewport.setAttribute("aria-label", "Preview of the scene");
         preview.appendChild(viewport);
         void refreshPast();
+        void refreshShotCount();
       } else {
         markers.cancel();
       }

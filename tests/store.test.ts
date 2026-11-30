@@ -3,6 +3,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { openStore, type Store } from "../src/model/store";
 import { validateShot, validateScene } from "../src/model/schema";
 import { lensFov } from "../src/camera/lens";
+import { madeWithOf } from "../src/model/types";
 import { HASH_A, HASH_B, makeScene, makeShot } from "./helpers/model";
 
 let store: Store;
@@ -234,6 +235,23 @@ describe("schema", () => {
     expect(r((s) => { s.scale.metricScaleFactor = 0; }).ok).toBe(false);
     expect(r((s) => { s.file.sha256 = "abc"; }).ok).toBe(false);
     expect(r((s) => { s.file.format = "glb" as never; }).ok).toBe(false);
+  });
+  it("old_scene_record_still_validates", () => {
+    const old = makeScene();
+    delete (old as Partial<typeof old>).madeWith;
+    expect(validateScene(old)).toEqual({ ok: true });
+    expect(madeWithOf(old)).toBe("marble");
+  });
+  it("phase_6_fields_validate", () => {
+    expect(validateScene(makeScene(HASH_A, { importFrame: "y-up", madeWith: "atlas" }))).toEqual({ ok: true });
+    const splatRef = makeScene(HASH_A, { scale: { source: "manual", metricScaleFactor: 2.5, groundPlaneOffsetM: 0, reference: { label: "door", knownLengthM: 2, measuredRaw: 0.8, pickedOn: "splat" }, confirmedAt: "2026-12-01T10:00:00.000Z" } });
+    expect(validateScene(splatRef)).toEqual({ ok: true });
+  });
+  it("phase_6_fields_reject_unknown_values", () => {
+    const r = (m: (s: ReturnType<typeof makeScene>) => void) => { const s = makeScene(); m(s); return validateScene(s); };
+    expect(r((s) => { (s as { importFrame: string }).importFrame = "z-up"; }).ok).toBe(false);
+    expect(r((s) => { (s as { madeWith?: string }).madeWith = "blender"; }).ok).toBe(false);
+    expect(r((s) => { s.scale.reference = { label: "door", knownLengthM: 2, measuredRaw: 0.8, pickedOn: "mesh" as never }; }).ok).toBe(false);
   });
   it("scene_without_action_axis_validates", () => {
     expect(validateScene(makeScene())).toEqual({ ok: true });

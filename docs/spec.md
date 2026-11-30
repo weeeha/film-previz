@@ -22,7 +22,7 @@ The hard part is camera accuracy, so the first deliverable is one lens-accurate 
 - Stay at $0 until the owner approves each paid step.
 
 **Non-goals** *(every one of these is a place a builder could drift)*
-- No world generation inside the app. Marble runs outside it. A later task may call the Marble API from a script, never from the browser.
+- No world generation inside the app. The tool that makes the set (Atlas since phase 6, Marble before it) runs outside it, and the browser never calls it.
 - No Genie 3 or Runway GWM Worlds 2. Neither has a public API.
 - No rigged or animated characters. Stand-ins are static capsule figures with a height.
 - No video output. Camera moves are previewed and saved as start and end poses; a clip is not rendered.
@@ -91,12 +91,13 @@ type Scene = {
   marbleWorldId: string | null;    // only when generated through the API
   file: { name: string; bytes: number; sha256: string; format: "spz" | "ply" };
   colliderFile: { name: string; bytes: number; sha256: string } | null;
-  importFrame: "opencv";           // Marble worlds are OpenCV axes, converted on load
+  importFrame: "opencv" | "y-up";  // axes of the file: OpenCV (Marble) is turned 180 degrees about x on load, y up (Atlas, from its docs) is loaded as is
+  madeWith?: "marble" | "atlas" | "other";  // the tool that made the set; absent on records saved before phase 6, read as "marble"
   scale: {
     source: "marble" | "manual" | "none";
     metricScaleFactor: number;     // multiplier from raw units to meters; 1 when source is "none"
     groundPlaneOffsetM: number;    // subtract from y after scaling so the floor is y = 0
-    reference: { label: string; knownLengthM: number; measuredRaw: number } | null;
+    reference: { label: string; knownLengthM: number; measuredRaw: number; pickedOn?: "collider" | "splat" } | null;  // pickedOn absent means collider
     confirmedAt: string | null;    // ISO time the user accepted the scale
   };
   frontHeadingDeg: number;         // direction treated as heading 0
@@ -177,7 +178,7 @@ These values were computed with the formula above. The unit test (task 10 of the
 
 ## 5. Decisions
 
-1. **Marble is the set source.** Genie 3 and Runway GWM Worlds 2 have no public API. Marble produces a persistent, exportable 3D scene from text, an image or video, and has a documented API. The scene is generated once, exported, and viewed locally. Why: a set for previz must stay the same between visits, and a streamed pixel world drifts.
+1. **The set is any SPZ or PLY splat file, made outside the app. Atlas is the default tool since Marble closes on 2027-01-08.** (Phase 6, assumed on 2026-11-29 and for the owner to confirm. The Atlas axes are from its docs and not yet checked on a real Atlas file; see [phase-6-spec.md](phase-6-spec.md).) The original decision, kept for the record: **Marble is the set source.** Genie 3 and Runway GWM Worlds 2 have no public API. Marble produces a persistent, exportable 3D scene from text, an image or video, and has a documented API. The scene is generated once, exported, and viewed locally. Why: a set for previz must stay the same between visits, and a streamed pixel world drifts.
 2. **Splat for looking, collider mesh for picking.** The splat (SPZ, about 2M splats, or the low-res 500k version) is the visible set. The collider mesh (GLB, 100 to 200k triangles) is invisible and used for floor and wall hits when marking scale and placing stand-ins. Why: the collider gives exact hits. Spark 2.4.0 can raycast splats (measured in phase 0 on a synthetic set: hits land 1 to 5 cm in front of the surface, with an occasional miss, at 23 to 95 ms a ray), so splat picking is a fallback for exports without a collider. The collider mesh is covered by the Standard plan; the high-quality mesh needs Pro and is not needed.
 3. **Viewer stack: three.js plus Spark.** Spark is MIT licensed, renders splats inside a normal three.js scene, reads SPZ and PLY, and states WebXR support. Spark's own getting-started example uses three.js 0.180.0; Spark 2.4.0 declares the peer range `>=0.180.0` (read from the installed package in phase 0). The build pins three 0.180.0 and Spark 2.4.0.
 4. **Coordinates.** Marble worlds use OpenCV axes (+x left, +y down, +z forward). On load the splat and the collider mesh are rotated 180 degrees about the x axis, which flips y and z, to reach three.js axes (y up, camera looks down -z). The Marble documentation describes the conversion as scaling y and z by -1. Task 3 confirms by loading a real export and checking the floor is below the walk camera and the scene is not mirrored.
@@ -314,8 +315,13 @@ Read on the primary pages on 2026-10-27 unless stated.
 | Worlds use OpenCV axes; convert by scaling y and z by -1 | Verified, same page. Behavior on a real export: task 3 |
 | Free plan cannot export; Standard covers splats, panoramas, collider meshes; Pro covers high-quality mesh and commercial rights | Verified, [Marble export](https://docs.worldlabs.ai/marble/export) |
 | Marble export specs state no real-world units or scale | Verified (they are silent) |
-| A World API exists at `api.worldlabs.ai/marble/v1`, async (about 5 minutes), inputs text, image, multi-image, video, key in the `WLT-Api-Key` header, payment method and credits required | Verified, [World API](https://docs.worldlabs.ai/api) |
-| API world assets include `semantics_metadata.metric_scale_factor` and `ground_plane_offset` (meters), both nullable, null for worlds made before December 2025 | Verified, [Get a world](https://docs.worldlabs.ai/api/reference/worlds/get.md) |
+| Marble and the Marble API (World API) close on 2027-01-08; new Marble accounts can no longer be created; credit purchases end 2026-12-08; world files stay at their direct links until 2027-02-28 (read 2026-11-29) | Verified, [Marble discontinuation](https://docs.worldlabs.ai/discontinuation.md) |
+| Atlas `posedImages2Splats` returns an SPZ file; refined 5,000 credits ($5), draft 500 credits ($0.50), failed runs free (read 2026-11-29) | Verified, [Posed images to splats](https://docs.atlas.worldlabs.ai/posed-images-to-splats.md) |
+| Atlas splats use "the same world as the cameras you submitted"; Atlas's camera world is y up, in three.js axes (read 2026-11-29) | Read in the docs, [Make splats](https://docs.atlas.worldlabs.ai/scene-to-splats.md), [Cameras and posed images](https://docs.atlas.worldlabs.ai/cameras-and-posed-images.md); not checked on a real Atlas file |
+| Atlas `splats2Mesh` returns a GLB; its region box is given in three.js coordinates (read 2026-11-29) | Read in the docs, [splats2Mesh](https://docs.atlas.worldlabs.ai/api-reference/splats2-mesh.md); price not stated |
+| Atlas credits are 1,000 per US dollar, with account and project monthly spend limits (read 2026-11-29) | Verified, [Billing](https://docs.atlas.worldlabs.ai/billing.md) |
+| A World API exists at `api.worldlabs.ai/marble/v1`, async (about 5 minutes), inputs text, image, multi-image, video, key in the `WLT-Api-Key` header, payment method and credits required | Verified, [World API](https://docs.worldlabs.ai/api); Marble closes 2027-01-08 |
+| API world assets include `semantics_metadata.metric_scale_factor` and `ground_plane_offset` (meters), both nullable, null for worlds made before December 2025 | Verified, [Get a world](https://docs.worldlabs.ai/api/reference/worlds/get.md); Marble closes 2027-01-08 |
 | How accurate `metric_scale_factor` is | Unverified |
 | Marble plan prices and API credit prices | Unverified; not stated on the pages read |
 | Whether the web app export (not API) carries scale metadata | Unverified |

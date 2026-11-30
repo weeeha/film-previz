@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { SparkRenderer, SplatMesh, SplatFileType } from "@sparkjsdev/spark";
 import { WalkControls } from "./walk";
 import { applyScale } from "../scale/scale";
+import { frameTurnX } from "./importFrame";
+import type { ImportFrame, PickedOn } from "../model/types";
 import { ShotRig } from "./shotRig";
 import { grabFrame, type FrameGrab } from "../camera/frameGrab";
 
@@ -38,7 +40,7 @@ export class Viewer {
   readonly afterScale = new Set<() => void>();
   /** How the last frame grab's sort settle went. For tests and the report. */
   lastSettle: { ok: boolean; ms: number } | null = null;
-  /** Holds the splat and the collider. Both carry the 180 degree turn about x (OpenCV axes to three.js). */
+  /** Holds the splat and the collider. Both carry the turn of the scene's import frame (180 degrees about x for OpenCV axes). */
   readonly content = new THREE.Group();
   private readonly spark: SparkRenderer;
   private readonly displayCamera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
@@ -50,6 +52,7 @@ export class Viewer {
   private xrSaved: { position: THREE.Vector3; quaternion: THREE.Quaternion } | null = null;
   private running = true;
   private splat: SplatMesh | null = null;
+  private fileFrame: ImportFrame = "opencv";
   private collider: THREE.Mesh | null = null;
   private readonly colliderMat = new THREE.MeshBasicMaterial({ color: 0x00ff88, wireframe: true, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
   private readonly observer: ResizeObserver;
@@ -233,7 +236,7 @@ export class Viewer {
       const mesh = new SplatMesh({ url, fileType });
       await mesh.initialized;
       if (this.splat) { this.content.remove(this.splat); this.splat.dispose(); }
-      mesh.rotation.x = Math.PI;
+      mesh.rotation.x = frameTurnX(this.fileFrame);
       this.content.add(mesh);
       this.splat = mesh;
       this.splatCount = mesh.numSplats;
@@ -254,7 +257,7 @@ export class Viewer {
       m.material = this.colliderMat;
       m.visible = false; // raycasting ignores visibility, so the collider still picks
       m.layers.set(HELPER_LAYER);
-      m.rotation.x = Math.PI;
+      m.rotation.x = frameTurnX(this.fileFrame);
       if (this.collider) { this.content.remove(this.collider); this.collider.geometry.dispose(); }
       this.content.add(m);
       this.collider = m;
@@ -265,6 +268,17 @@ export class Viewer {
   }
 
   get hasCollider(): boolean { return this.collider !== null; }
+
+  /** The axes the loaded files are read in. "opencv" until a scene record says otherwise. */
+  get importFrame(): ImportFrame { return this.fileFrame; }
+
+  /** Read the splat and the collider in these axes, now and for files loaded later, so both always share one frame. */
+  setImportFrame(frame: ImportFrame): void {
+    this.fileFrame = frame;
+    const turn = frameTurnX(frame);
+    for (const m of [this.splat, this.collider]) if (m) { m.rotation.x = turn; m.updateMatrixWorld(true); }
+    this.content.updateMatrixWorld(true);
+  }
 
   /**
    * The collider's triangles in the metric world frame (the frame of shot poses and stand-in positions, floor at y = 0
@@ -340,6 +354,30 @@ export class Viewer {
     ray.setFromCamera(ndc, this.camera);
     const hit = ray.intersectObject(this.collider, false)[0];
     return hit ? this.content.worldToLocal(hit.point.clone()) : null;
+  }
+
+  /** True when a click can land on something: a collider, or failing that the splats. */
+  get canPick(): boolean { return this.collider !== null || this.splat !== null; }
+
+  /**
+   * The surface under a client (page) pixel, through the walk camera, in content-local coordinates like pickCollider.
+   * The collider wins when one is loaded. Without one, the nearest splat the ray crosses (Spark's SplatMesh.raycast,
+   * on the CPU, about 23 ms at 500k splats and 95 ms at 2M in phase 0), which lands 1 to 5 cm in front of the surface.
+   */
+  pickSurface(clientX: number, clientY: number): { point: THREE.Vector3; on: PickedOn } | null {
+    if (this.collider) {
+      const p = this.pickCollider(clientX, clientY);
+      return p ? { point: p, on: "collider" } : null;
+    }
+    if (!this.splat) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
+    const ray = new THREE.Raycaster();
+    this.scene.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true); // the camera is not in the scene, and the loop may be paused
+    ray.setFromCamera(ndc, this.camera);
+    const hit = ray.intersectObject(this.splat, false)[0];
+    return hit ? { point: this.content.worldToLocal(hit.point.clone()), on: "splat" } : null;
   }
 
   /** A raycaster through a client (page) pixel, using the camera now drawn: the shot camera in look-through, else the walk camera. Default layer only. */

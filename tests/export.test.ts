@@ -104,6 +104,24 @@ describe("location sheet", () => {
     for (const part of ["Test room", sc.id, "generated from text", "a small room", sc.file.name, "set-01-collider.glb"]) expect(md).toContain(part);
   });
 
+  it("location_sheet_names_the_tool", () => {
+    const atlas = makeScene(undefined, { sourceKind: "photo", madeWith: "atlas", importFrame: "y-up" });
+    expect(locationSheetMarkdown(atlas, shots, "included")).toContain("generated from a photo, made with Atlas");
+    expect(locationSheetMarkdown(makeScene(undefined, { sourceKind: "photo", madeWith: "marble" }), shots, "included")).toContain("generated from a photo, made with Marble");
+    // No tool was chosen: the sheet names none, so a file from another tool is not credited to Marble.
+    expect(locationSheetMarkdown(makeScene(undefined, { sourceKind: "photo" }), shots, "included")).not.toContain("made with");
+    expect(locationSheetMarkdown(makeScene(undefined, { sourceKind: "photo", madeWith: "other" }), shots, "included")).not.toContain("made with");
+  });
+
+  it("location_sheet_says_when_the_scale_was_marked_on_the_splats", () => {
+    const scale = { source: "manual" as const, metricScaleFactor: 2.5, groundPlaneOffsetM: 0, confirmedAt: "2026-12-01T10:00:00.000Z" };
+    const onSplat = makeScene(undefined, { scale: { ...scale, reference: { label: "door", knownLengthM: 2, measuredRaw: 0.8, pickedOn: "splat" } } });
+    const onCollider = makeScene(undefined, { scale: { ...scale, reference: { label: "door", knownLengthM: 2, measuredRaw: 0.8 } } });
+    expect(locationSheetMarkdown(onSplat, shots, "included")).toContain("door 2 m, marked on the splats, confirmed 2026-12-01");
+    expect(locationSheetMarkdown(onCollider, shots, "included")).toContain("door 2 m, confirmed 2026-12-01");
+    expect(locationSheetMarkdown(onCollider, shots, "included")).not.toContain("on the splats");
+  });
+
   it("location_sheet_names_the_floor_plan_and_axis", () => {
     const line = (md: string) => md.split("\n").find((l) => l.includes("Floor plan with entrances"))!;
     expect(line(locationSheetMarkdown(scene, shots, "included"))).toContain("floor-plan.png, cameras numbered as in shot-list.md, action axis: not set");
