@@ -30,17 +30,27 @@ async function open(page: Page, withCollider: boolean): Promise<void> {
   await page.locator("#scale-panel").scrollIntoViewIfNeeded();
 }
 
-const clickLocal = async (page: Page, p: [number, number, number]) => {
+/**
+ * Clicks the screen point of a content-local point, on a whole pixel (WebKit truncates a fractional mouse point), and
+ * returns the collider hit at that pixel, read before the click. A pixel of the 190 px preview spans about 3 cm of the
+ * room, so the factor is checked against what the clicks hit as well as against the aimed points.
+ */
+const clickLocal = async (page: Page, p: [number, number, number]): Promise<[number, number, number] | null> => {
   // Clicking a panel button scrolls the page; bring the canvas back so the point is inside the window.
-  const c = await page.evaluate((p) => {
-    const v = (window as unknown as { __viewer: V & { renderer: { domElement: HTMLElement } } }).__viewer;
+  const r = await page.evaluate((p) => {
+    const v = (window as unknown as { __viewer: V & { renderer: { domElement: HTMLElement }; pickCollider(x: number, y: number): { x: number; y: number; z: number } | null } }).__viewer;
     v.renderer.domElement.scrollIntoView({ block: "start" });
-    return v.localToClient(p);
+    const c = v.localToClient(p);
+    const x = Math.round(c.x), y = Math.round(c.y);
+    const h = v.pickCollider(x, y);
+    return { x, y, hit: h ? [h.x, h.y, h.z] as [number, number, number] : null };
   }, p);
-  expect(c.y).toBeGreaterThan(0);
-  expect(c.y).toBeLessThan(720);
-  await page.mouse.click(Math.round(c.x), Math.round(c.y)); // whole pixels: WebKit truncates a fractional mouse point
+  expect(r.y).toBeGreaterThan(0);
+  expect(r.y).toBeLessThan(720);
+  await page.mouse.click(r.x, r.y);
+  return r.hit;
 };
+const rawDistance = (a: [number, number, number] | null, b: [number, number, number] | null) => Math.hypot(a![0] - b![0], a![1] - b![1], a![2] - b![2]);
 
 test("scale_two_point_marking_then_measure_and_restore", async ({ page }) => {
   test.skip(!fs.existsSync(splat) || !fs.existsSync(collider) || !fs.existsSync(truthFile), "scenes/ is empty: run npm run make-set");
@@ -56,8 +66,8 @@ test("scale_two_point_marking_then_measure_and_restore", async ({ page }) => {
 
   await open(page, true);
   await page.click("#scale-mark");
-  await clickLocal(page, toLocal(base));
-  await clickLocal(page, toLocal(top));
+  const hitBase = await clickLocal(page, toLocal(base));
+  const hitTop = await clickLocal(page, toLocal(top));
   await expect(page.locator("#scale-raw")).toContainText("units");
   await page.fill("#scale-known", "2.00");
   await page.click("#scale-apply");
@@ -65,8 +75,10 @@ test("scale_two_point_marking_then_measure_and_restore", async ({ page }) => {
   await expect(page.locator("#scale-badge")).toContainText(/manual/i);
   const factorText = await page.locator("#scale-factor").innerText();
   const factor = Number(factorText.split(" ")[0]);
-  expect(factor).toBeGreaterThan(expectedFactor - 0.02);
-  expect(factor).toBeLessThan(expectedFactor + 0.02);
+  // Exact against what the two clicks hit; within about one pixel of the aimed points.
+  expect(Math.abs(factor - 2.0 / rawDistance(hitBase, hitTop))).toBeLessThan(0.002);
+  expect(factor).toBeGreaterThan(expectedFactor - 0.05);
+  expect(factor).toBeLessThan(expectedFactor + 0.05);
 
   // Floor is y = 0: the floor point (metric y 0) sits at world y 0.
   const floorY = await viewerCall(page, (v) => v.content.scale.x * ((0 - 1.2) / 2.5) + v.content.position.y);
@@ -86,12 +98,13 @@ test("scale_two_point_marking_then_measure_and_restore", async ({ page }) => {
   // The check line, and the measure tool with two new real clicks at the same two points.
   const check = Number(await page.locator("#scale-check").getAttribute("data-m"));
   expect(Math.abs(check - 2.0)).toBeLessThan(0.02);
-  await clickLocal(page, toLocal(base));
-  await clickLocal(page, toLocal(top));
+  const mBase = await clickLocal(page, toLocal(base));
+  const mTop = await clickLocal(page, toLocal(top));
   await expect(page.locator("#scale-measure")).toHaveAttribute("data-m", /^\d/);
   const measured = Number(await page.locator("#scale-measure").getAttribute("data-m"));
   console.log("scale factor", factor, "expected", expectedFactor, "measure tool", measured);
-  expect(Math.abs(measured - 2.0)).toBeLessThan(0.02);
+  expect(Math.abs(measured - factor * rawDistance(mBase, mTop))).toBeLessThan(0.005);
+  expect(Math.abs(measured - 2.0)).toBeLessThan(0.05);
 
   // Reload, open the same file again, the scale is restored.
   await page.reload();
@@ -103,9 +116,10 @@ test("scale_two_point_marking_then_measure_and_restore", async ({ page }) => {
   expect(await viewerCall(page, (v) => v.scene.getObjectByName("reference-figure") !== undefined)).toBe(true);
 });
 
-test("scale_marking_needs_a_collider_and_says_so", async ({ page }) => {
+// Since phase 6 a scene file is enough: without a collider the marks land on the splats (atlas-sets.spec.ts).
+test("scale_marking_needs_a_scene_and_says_so", async ({ page }) => {
   await page.goto("/#/");
   await expect(page.locator("#scale-mark")).toBeDisabled();
-  await expect(page.locator("#scale-msg")).toContainText("collider");
+  await expect(page.locator("#scale-msg")).toHaveText("Open a scene file to mark a known distance.");
   await expect(page.locator("#scale-badge")).toContainText("Not confirmed");
 });

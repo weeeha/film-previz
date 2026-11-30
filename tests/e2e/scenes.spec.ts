@@ -101,9 +101,11 @@ test("scenes_tiny_scene_loaded_state_details_and_past_list", async ({ page }) =>
   await expect(page.locator("#collider-line")).toContainText("No collider mesh.");
   await expect(page.getByRole("button", { name: "Choose collider mesh" })).toBeVisible();
   await expect(page.locator("#scale-panel")).toBeVisible();
-  await expect(page.locator("#scale-mark")).toBeDisabled();
+  // phase 6: no collider, so marks land on the splats; markers still wait for a confirmed scale
+  await expect(page.locator("#scale-mark")).toBeEnabled();
+  await expect(page.locator("#scale-msg")).toContainText("Marking on the splats.");
   await expect(page.locator("#marker-add")).toBeDisabled();
-  await expect(page.locator("#marker-msg")).toContainText("collider");
+  await expect(page.locator("#marker-msg")).toHaveText("Confirm the scale first, so a marker has a position in metres.");
   await expect(page.locator("#open-stage")).toHaveText("Open Stage without scale");
   await expect(page.locator(".btn-primary:visible")).toHaveCount(0);
   await expect(page.locator("#scene-name")).toHaveText("tiny-a");
@@ -362,7 +364,7 @@ test("scenes_scale_is_saved_before_the_badge_says_confirmed_then_markers_persist
   await expect(page.locator("#marker-list .marker-row")).toHaveCount(1);
   await expect(page.locator("#marker-list .marker-row")).toContainText("door");
   await expect(page.locator("#collider-line")).toContainText("not loaded in this session");
-  await expect(page.locator("#marker-msg")).toContainText("collider");
+  await expect(page.locator("#marker-add")).toBeEnabled(); // phase 6: markers land on the splats until the collider is chosen again
   // (c) with the scale confirmed the preview eye is at 1.6 m, inside the room
   const eye = await page.evaluate(() => {
     const v = (window as unknown as W).__viewer;

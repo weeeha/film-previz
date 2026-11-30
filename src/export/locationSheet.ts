@@ -1,6 +1,6 @@
 // location-sheet.md: the fields previz knows, from the scene record. Light, materials, dressing and sound stay empty.
 // No scene bytes: file names, sizes and the SHA-256 only.
-import { madeWithOf, type MadeWith, type Scene, type Shot } from "../model/types";
+import { type MadeWith, type Scene, type Shot } from "../model/types";
 import { cell } from "./shotList";
 import type { FloorPlanState } from "./zip";
 
@@ -48,7 +48,7 @@ export function locationSheetMarkdown(scene: Scene, shots: Shot[], floorPlan: Fl
     "## Identity and geography",
     "",
     `- Name/id and scenes hosted: ${cell(scene.name)}, ${scene.id}`,
-    `- Real, built, or invented; source/reference paths: ${[SOURCE_WORDS[scene.sourceKind], MADE_WITH_WORDS[madeWithOf(scene)]].filter(Boolean).join(", ")}${scene.sourceNote ? `: ${cell(scene.sourceNote)}` : ""}; local files: ${files.map(cell).join("; ")}`,
+    `- Real, built, or invented; source/reference paths: ${[SOURCE_WORDS[scene.sourceKind], (scene.madeWith ? MADE_WITH_WORDS[scene.madeWith] : "")].filter(Boolean).join(", ")}${scene.sourceNote ? `: ${cell(scene.sourceNote)}` : ""}; local files: ${files.map(cell).join("; ")}`,
     `- What the place contributes to the story:`,
     floorPlanLine(scene, floorPlan),
     `- Background visible from each camera, including any necessary landmarks:`,

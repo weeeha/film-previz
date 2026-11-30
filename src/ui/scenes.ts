@@ -139,9 +139,13 @@ export function createScenes(
   ];
   const madeWithSel = el("select", { id: "made-with" });
   for (const o of MADE_WITH_OPTIONS) madeWithSel.append(el("option", { value: o.value }, o.label));
-  const madeWithHint = el("p", { className: "hint", id: "made-with-hint" });
-  const madeWithNote = el("p", { className: "hint", id: "made-with-note" }, "Atlas axes are taken from its docs and are not yet checked on a real Atlas file.");
-  const madeWithField = el("div", { className: "made-with" }, labelled("Made with", madeWithSel), madeWithHint, madeWithNote);
+  const madeWithHint = el("span", { className: "hint", id: "made-with-hint" });
+  const madeWithNote = el("span", { className: "hint", id: "made-with-note" }, "Atlas axes are taken from its docs and are not yet checked on a real Atlas file.");
+  // In the Scene details aside, next to the front direction (the other orientation setting). In the file block it
+  // pushed Open Stage off the first screen at 1440 by 900 (audit-fixes item 1).
+  const madeWithLabel = labelled("Made with", madeWithSel);
+  madeWithLabel.append(madeWithHint, madeWithNote);
+  side.insertBefore(madeWithLabel, frontIn.closest("label"));
   let shotCount = 0;
   const optionFor = (s: Scene) => MADE_WITH_OPTIONS.find((o) => o.madeWith === madeWithOf(s) && o.frame === s.importFrame) ?? MADE_WITH_OPTIONS[0]!;
 
@@ -164,11 +168,22 @@ export function createScenes(
   madeWithSel.addEventListener("change", () => {
     const o = MADE_WITH_OPTIONS.find((x) => x.value === madeWithSel.value);
     if (!o || !rec || !attached || madeWithSel.disabled) return;
-    madeWithNote.hidden = o.value !== "atlas";
+    const before = rec;
+    const prevFrame = viewer.importFrame;
     viewer.setImportFrame(o.frame);
+    rec = { ...rec, madeWith: o.madeWith, importFrame: o.frame }; // a render during the save must not put the old value back
+    paintMadeWith();
     panel.resetMarks();
     markers.refresh();
-    void updateScene((s) => ({ ...s, madeWith: o.madeWith, importFrame: o.frame }));
+    void updateScene((s) => ({ ...s, madeWith: o.madeWith, importFrame: o.frame })).then((saved) => {
+      if (saved || rec?.id !== before.id) return;
+      // The record still holds the old axes: turn the room back so the view, the select and the record agree.
+      rec = { ...rec, madeWith: before.madeWith, importFrame: before.importFrame };
+      viewer.setImportFrame(prevFrame);
+      paintMadeWith();
+      panel.resetMarks();
+      markers.refresh();
+    });
   });
 
   // ----- past scenes -----
@@ -193,8 +208,9 @@ export function createScenes(
   const mono = (t: string) => el("span", { className: "mono" }, t);
   const confirmed = () => heightPresetsState(scale.get()).enabled;
 
-  async function updateScene(change: (s: Scene) => Scene): Promise<void> {
-    if (!rec) return;
+  /** Saves a change to the open scene's record. Resolves false when it could not be saved (the reason is shown). */
+  async function updateScene(change: (s: Scene) => Scene): Promise<boolean> {
+    if (!rec) return false;
     const id = rec.id;
     try {
       const store = await appStore();
@@ -204,9 +220,11 @@ export function createScenes(
       if (rec && rec.id === id) rec = next;
       await refreshPast();
       if (attached) onSceneRecord(id);
+      return true;
     } catch (e) {
       console.warn("could not save the scene record", e);
       detailsMsg.textContent = "Could not save: " + (e instanceof Error ? e.message : String(e));
+      return false;
     }
   }
 
@@ -314,7 +332,6 @@ export function createScenes(
               el("p", { className: "file-name", id: "file-name" }, opened.name),
               el("p", { className: "meta" }, "SHA-256 ", mono(short(opened.sha)), ". Files stay on this computer."),
               colliderLine(),
-              ...(attached ? [madeWithField] : []),
             ),
             el("div", { className: "actions" }, chooseCollider, btn("Choose a different file", pickSplat, false, "choose-file")),
           ),
@@ -455,6 +472,7 @@ export function createScenes(
       const sha = await sha256Bytes(bytes);
       const store = await appStore();
       const result = await store.openSceneFile({ name: f.name, bytes: f.size, sha256: sha }, opts.forSceneId);
+      viewer.setImportFrame(result.kind === "new" ? result.draft.importFrame : result.scene.importFrame);
       loading = { ...loading!, read: f.size, phase: "parsing" };
       render();
       const splats = await viewer.loadSplat(f, opts.asType);

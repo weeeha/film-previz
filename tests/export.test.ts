@@ -107,7 +107,9 @@ describe("location sheet", () => {
   it("location_sheet_names_the_tool", () => {
     const atlas = makeScene(undefined, { sourceKind: "photo", madeWith: "atlas", importFrame: "y-up" });
     expect(locationSheetMarkdown(atlas, shots, "included")).toContain("generated from a photo, made with Atlas");
-    expect(locationSheetMarkdown(makeScene(undefined, { sourceKind: "photo" }), shots, "included")).toContain("generated from a photo, made with Marble");
+    expect(locationSheetMarkdown(makeScene(undefined, { sourceKind: "photo", madeWith: "marble" }), shots, "included")).toContain("generated from a photo, made with Marble");
+    // No tool was chosen: the sheet names none, so a file from another tool is not credited to Marble.
+    expect(locationSheetMarkdown(makeScene(undefined, { sourceKind: "photo" }), shots, "included")).not.toContain("made with");
     expect(locationSheetMarkdown(makeScene(undefined, { sourceKind: "photo", madeWith: "other" }), shots, "included")).not.toContain("made with");
   });
 
