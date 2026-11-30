@@ -307,7 +307,7 @@ test("scenes_scale_is_saved_before_the_badge_says_confirmed_then_markers_persist
       v.renderer.domElement.scrollIntoView({ block: "center" });
       return v.localToClient(p);
     }, p);
-    await page.mouse.click(c.x, c.y);
+    await page.mouse.click(Math.round(c.x), Math.round(c.y)); // whole pixels: WebKit truncates a fractional mouse point
   };
 
   await page.click("#scale-mark");

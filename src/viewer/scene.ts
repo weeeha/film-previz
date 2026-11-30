@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { SparkRenderer, SplatMesh, SplatFileType } from "@sparkjsdev/spark";
 import { WalkControls } from "./walk";
 import { applyScale } from "../scale/scale";
+import { frameTurnX } from "./importFrame";
+import type { ImportFrame } from "../model/types";
 import { ShotRig } from "./shotRig";
 import { grabFrame, type FrameGrab } from "../camera/frameGrab";
 
@@ -38,7 +40,7 @@ export class Viewer {
   readonly afterScale = new Set<() => void>();
   /** How the last frame grab's sort settle went. For tests and the report. */
   lastSettle: { ok: boolean; ms: number } | null = null;
-  /** Holds the splat and the collider. Both carry the 180 degree turn about x (OpenCV axes to three.js). */
+  /** Holds the splat and the collider. Both carry the turn of the scene's import frame (180 degrees about x for OpenCV axes). */
   readonly content = new THREE.Group();
   private readonly spark: SparkRenderer;
   private readonly displayCamera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
@@ -50,6 +52,7 @@ export class Viewer {
   private xrSaved: { position: THREE.Vector3; quaternion: THREE.Quaternion } | null = null;
   private running = true;
   private splat: SplatMesh | null = null;
+  private fileFrame: ImportFrame = "opencv";
   private collider: THREE.Mesh | null = null;
   private readonly colliderMat = new THREE.MeshBasicMaterial({ color: 0x00ff88, wireframe: true, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
   private readonly observer: ResizeObserver;
@@ -233,7 +236,7 @@ export class Viewer {
       const mesh = new SplatMesh({ url, fileType });
       await mesh.initialized;
       if (this.splat) { this.content.remove(this.splat); this.splat.dispose(); }
-      mesh.rotation.x = Math.PI;
+      mesh.rotation.x = frameTurnX(this.fileFrame);
       this.content.add(mesh);
       this.splat = mesh;
       this.splatCount = mesh.numSplats;
@@ -254,7 +257,7 @@ export class Viewer {
       m.material = this.colliderMat;
       m.visible = false; // raycasting ignores visibility, so the collider still picks
       m.layers.set(HELPER_LAYER);
-      m.rotation.x = Math.PI;
+      m.rotation.x = frameTurnX(this.fileFrame);
       if (this.collider) { this.content.remove(this.collider); this.collider.geometry.dispose(); }
       this.content.add(m);
       this.collider = m;
@@ -265,6 +268,17 @@ export class Viewer {
   }
 
   get hasCollider(): boolean { return this.collider !== null; }
+
+  /** The axes the loaded files are read in. "opencv" until a scene record says otherwise. */
+  get importFrame(): ImportFrame { return this.fileFrame; }
+
+  /** Read the splat and the collider in these axes, now and for files loaded later, so both always share one frame. */
+  setImportFrame(frame: ImportFrame): void {
+    this.fileFrame = frame;
+    const turn = frameTurnX(frame);
+    for (const m of [this.splat, this.collider]) if (m) { m.rotation.x = turn; m.updateMatrixWorld(true); }
+    this.content.updateMatrixWorld(true);
+  }
 
   /**
    * The collider's triangles in the metric world frame (the frame of shot poses and stand-in positions, floor at y = 0

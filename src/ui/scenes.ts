@@ -4,7 +4,7 @@ import { sha256Bytes } from "../scale/persist";
 import { appStore, type OpenResult } from "../model/store";
 import { sceneScale, type ScaleStore } from "../scale/store";
 import { heightPresetsState } from "../scale/scale";
-import { SOURCE_KINDS, type Scene } from "../model/types";
+import { SOURCE_KINDS, madeWithOf, type ImportFrame, type MadeWith, type Scene } from "../model/types";
 import { el, labelled } from "./dom";
 import { createMarkers } from "./markers";
 import { classifyLoadError, fileKind, formatOf, megabytes, sizeText } from "./loadError";
@@ -128,6 +128,44 @@ export function createScenes(
   noteIn.after(el("span", { className: "hint" }, "Copied into the location sheet."));
   const aside = el("aside", {}, el("h2", { id: "h-details", className: "panel-title" }, "Scene details"), side);
   aside.setAttribute("aria-labelledby", "h-details");
+
+  // ----- the tool and the axes of the file -----
+  // One choice sets both. It acts at once, because it turns the room in the preview.
+  const MADE_WITH_OPTIONS: Array<{ value: string; label: string; madeWith: MadeWith; frame: ImportFrame }> = [
+    { value: "marble", label: "Marble (OpenCV axes, y down)", madeWith: "marble", frame: "opencv" },
+    { value: "atlas", label: "Atlas (y up)", madeWith: "atlas", frame: "y-up" },
+    { value: "other-yup", label: "Other, y up", madeWith: "other", frame: "y-up" },
+    { value: "other-opencv", label: "Other, y down (OpenCV axes)", madeWith: "other", frame: "opencv" },
+  ];
+  const madeWithSel = el("select", { id: "made-with" });
+  for (const o of MADE_WITH_OPTIONS) madeWithSel.append(el("option", { value: o.value }, o.label));
+  const madeWithHint = el("p", { className: "hint", id: "made-with-hint" });
+  const madeWithField = el("div", { className: "made-with" }, labelled("Made with", madeWithSel), madeWithHint);
+  let shotCount = 0;
+  const optionFor = (s: Scene) => MADE_WITH_OPTIONS.find((o) => o.madeWith === madeWithOf(s) && o.frame === s.importFrame) ?? MADE_WITH_OPTIONS[0]!;
+
+  function paintMadeWith(): void {
+    if (rec) madeWithSel.value = optionFor(rec).value;
+    const locked = confirmed() || shotCount > 0;
+    madeWithSel.disabled = locked || !attached;
+    madeWithHint.textContent = locked ? "Fixed once the scale is confirmed or a shot is saved." : "If the room looks upside down, change this.";
+  }
+
+  async function refreshShotCount(): Promise<void> {
+    if (!rec || !attached) { shotCount = 0; paintMadeWith(); return; }
+    const id = rec.id;
+    const n = (await (await appStore()).listShots(id)).length;
+    if (rec?.id === id) { shotCount = n; paintMadeWith(); }
+  }
+
+  madeWithSel.addEventListener("change", () => {
+    const o = MADE_WITH_OPTIONS.find((x) => x.value === madeWithSel.value);
+    if (!o || !rec || !attached || madeWithSel.disabled) return;
+    viewer.setImportFrame(o.frame);
+    panel.resetMarks();
+    markers.refresh();
+    void updateScene((s) => ({ ...s, madeWith: o.madeWith, importFrame: o.frame }));
+  });
 
   // ----- past scenes -----
   const pastBody = el("div", {});
@@ -272,6 +310,7 @@ export function createScenes(
               el("p", { className: "file-name", id: "file-name" }, opened.name),
               el("p", { className: "meta" }, "SHA-256 ", mono(short(opened.sha)), ". Files stay on this computer."),
               colliderLine(),
+              ...(attached ? [madeWithField] : []),
             ),
             el("div", { className: "actions" }, chooseCollider, btn("Choose a different file", pickSplat, false, "choose-file")),
           ),
@@ -296,6 +335,7 @@ export function createScenes(
     aside.hidden = !(sceneShown && rec);
     paintStageLink();
     paintGround();
+    paintMadeWith();
   }
 
   function paintProgress(): void {
@@ -318,7 +358,7 @@ export function createScenes(
     const off = s.groundPlaneOffsetM;
     groundOffset.textContent = !ok ? "None" : Math.abs(off) < 0.0005 ? "Floor was at the origin" : `Floor was ${Math.abs(off).toFixed(3)} m ${off < 0 ? "below" : "above"} the origin`;
   }
-  scale.subscribe(() => { paintStageLink(); paintGround(); });
+  scale.subscribe(() => { paintStageLink(); paintGround(); paintMadeWith(); });
 
   function writeDetails(s: Scene): void {
     nameIn.value = s.name;
@@ -455,6 +495,9 @@ export function createScenes(
     await panel.setScene(o.sha);
     const stored = (await store.getScene(scene.id)) ?? scene;
     rec = stored;
+    viewer.setImportFrame(stored.importFrame);
+    shotCount = 0;
+    void refreshShotCount();
     viewer.resetWalkView(stored.frontHeadingDeg, stored.scale.source !== "none" && stored.scale.confirmedAt !== null);
     markers.setScene(stored.markers);
     writeDetails(stored);
@@ -563,6 +606,7 @@ export function createScenes(
         viewport.setAttribute("aria-label", "Preview of the scene");
         preview.appendChild(viewport);
         void refreshPast();
+        void refreshShotCount();
       } else {
         markers.cancel();
       }

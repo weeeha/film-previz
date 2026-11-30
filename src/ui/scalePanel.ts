@@ -23,6 +23,8 @@ export type ScalePanel = {
   setScene(hash: string | null): Promise<void>;
   /** Call after the collider or the scene changed, so the panel can enable or disable marking. */
   refresh(): void;
+  /** Drop marks in progress and their spheres, back to idle. For a change of the file axes, which moves every raw point. */
+  resetMarks(): void;
   dispose(): void;
 };
 
@@ -309,6 +311,7 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
       refresh();
     },
     refresh,
+    resetMarks() { resetView(); refresh(); },
     dispose() {
       unsub();
       dom.removeEventListener("pointerdown", onDown);

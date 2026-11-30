@@ -39,7 +39,7 @@ const clickLocal = async (page: Page, p: [number, number, number]) => {
   }, p);
   expect(c.y).toBeGreaterThan(0);
   expect(c.y).toBeLessThan(720);
-  await page.mouse.click(c.x, c.y);
+  await page.mouse.click(Math.round(c.x), Math.round(c.y)); // whole pixels: WebKit truncates a fractional mouse point
 };
 
 test("scale_two_point_marking_then_measure_and_restore", async ({ page }) => {
