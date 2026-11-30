@@ -140,7 +140,8 @@ export function createScenes(
   const madeWithSel = el("select", { id: "made-with" });
   for (const o of MADE_WITH_OPTIONS) madeWithSel.append(el("option", { value: o.value }, o.label));
   const madeWithHint = el("p", { className: "hint", id: "made-with-hint" });
-  const madeWithField = el("div", { className: "made-with" }, labelled("Made with", madeWithSel), madeWithHint);
+  const madeWithNote = el("p", { className: "hint", id: "made-with-note" }, "Atlas axes are taken from its docs and are not yet checked on a real Atlas file.");
+  const madeWithField = el("div", { className: "made-with" }, labelled("Made with", madeWithSel), madeWithHint, madeWithNote);
   let shotCount = 0;
   const optionFor = (s: Scene) => MADE_WITH_OPTIONS.find((o) => o.madeWith === madeWithOf(s) && o.frame === s.importFrame) ?? MADE_WITH_OPTIONS[0]!;
 
@@ -149,6 +150,8 @@ export function createScenes(
     const locked = confirmed() || shotCount > 0;
     madeWithSel.disabled = locked || !attached;
     madeWithHint.textContent = locked ? "Fixed once the scale is confirmed or a shot is saved." : "If the room looks upside down, change this.";
+    // The Atlas axes come from its docs only; say so until a real Atlas file has been checked.
+    madeWithNote.hidden = madeWithSel.value !== "atlas";
   }
 
   async function refreshShotCount(): Promise<void> {
@@ -161,6 +164,7 @@ export function createScenes(
   madeWithSel.addEventListener("change", () => {
     const o = MADE_WITH_OPTIONS.find((x) => x.value === madeWithSel.value);
     if (!o || !rec || !attached || madeWithSel.disabled) return;
+    madeWithNote.hidden = o.value !== "atlas";
     viewer.setImportFrame(o.frame);
     panel.resetMarks();
     markers.refresh();
@@ -251,7 +255,7 @@ export function createScenes(
     } else if (n.kind === "toolarge") {
       box.append(
         el("p", {}, el("strong", {}, "This scene is too large for this computer's memory."), " ", mono(n.file.name), `, ${megabytes(n.file.size)}, stopped the browser.`),
-        el("p", {}, "Export a smaller version from Marble, such as the 2 m or the 500k set, and open that file."),
+        el("p", {}, "Export a smaller version, such as a 500k splat file, and open that file."),
       );
       actions.append(btn("Choose another file", pickSplat, true, "notice-choose"));
     } else {
@@ -319,7 +323,7 @@ export function createScenes(
       } else if (!notice) {
         parts.push(el("div", { className: "dropzone", id: "dropzone" },
           el("h3", {}, "No scene is open"),
-          el("p", { className: "meta wide" }, "Choose an SPZ or PLY file exported from Marble. Add a GLB collider mesh if you have one, so you can mark a known distance. Files stay on this computer."),
+          el("p", { className: "meta wide" }, "Choose an SPZ or PLY splat file, for example from Atlas. Add a GLB collider mesh if you have one: marks on it are more exact. Files stay on this computer."),
           btn("Choose scene file", pickSplat, true, "choose-file"),
           el("p", { className: "hint" }, "You can also drop the file on this page."),
         ));

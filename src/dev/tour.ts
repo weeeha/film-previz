@@ -16,6 +16,7 @@ type W = {
   __viewer: {
     localToClient(p: [number, number, number]): { x: number; y: number };
     renderer: { domElement: HTMLCanvasElement };
+    importFrame: "opencv" | "y-up";
   };
   __session: {
     scene(): { id: string } | null;
@@ -145,6 +146,8 @@ export async function runTour(): Promise<void> {
   // Run once per visit: drop ?tour from the address so a reload (or a hot update) does not start it again.
   const u = new URL(location.href);
   const big = u.searchParams.get("set") === "2m"; // ?set=2m opens the 2M splat file instead of the 500k one
+  const yup = u.searchParams.get("set") === "yup"; // ?set=yup opens the y-up copy of the 500k set and reads it as Atlas
+  reportSuffix = yup ? "yup" : "";
   u.searchParams.delete("tour");
   u.searchParams.delete("set");
   history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -165,13 +168,22 @@ export async function runTour(): Promise<void> {
   const truth = await (await fetch("/scenes/set-01-truth.json")).json() as { door: { centreX: number; heightMetric: number; max: { metric: number[] } } };
   const made: string[] = [];
 
-  const splatFile = big ? "set-01-2m.spz" : "set-01-500k.spz";
+  const splatFile = yup ? "set-01-yup-500k.spz" : big ? "set-01-2m.spz" : "set-01-500k.spz";
+  const colliderFile = yup ? "set-01-yup-collider.glb" : "set-01-collider.glb";
   const ok = await step(`scenes: open ${splatFile} and the collider`, async () => {
     await route("#/", "Scenes");
     await until("the viewer", () => "__viewer" in window);
     const bytes = await pick("#splat-file", `/scenes/${splatFile}`, splatFile);
     const splats = await until("the splat count", () => $("#scene-status")?.getAttribute("data-splats"), 120_000);
-    await pick("#collider-file", "/scenes/set-01-collider.glb", "set-01-collider.glb");
+    let axes = "";
+    if (yup) {
+      // A new record starts on Marble axes; a record an earlier tour confirmed is locked on Atlas.
+      const sel = await until("the Made with control", () => $<HTMLSelectElement>("#made-with"));
+      if (!sel.disabled && sel.value !== "atlas") select("#made-with", "atlas");
+      await until("Atlas axes", () => w().__viewer.importFrame === "y-up" || null);
+      axes = ", read as Atlas (y up)";
+    }
+    await pick("#collider-file", `/scenes/${colliderFile}`, colliderFile);
     const tris = await until("the collider", () => $("#scene-status")?.getAttribute("data-collider-triangles"), 60_000);
     await until("the scene record", () => w().__session.scene());
     await sleep(1500); // let Spark finish its first sort
@@ -183,7 +195,7 @@ export async function runTour(): Promise<void> {
       for (const s of left) await db.deleteShot(scene.id, s.id);
       await w().__session.refresh();
     }
-    return `${bytes} bytes, ${splats} splats, ${tris} collider triangles${left.length ? `; removed ${left.length} shots of an earlier tour` : ""}`;
+    return `${bytes} bytes, ${splats} splats${axes}, ${tris} collider triangles${left.length ? `; removed ${left.length} shots of an earlier tour` : ""}`;
   });
   if (!ok) { await finish(steps, show); return; }
 
@@ -344,9 +356,12 @@ export async function runTour(): Promise<void> {
   await finish(steps, show);
 }
 
+/** Added to the browser name in the report, so a ?set=yup run writes its own out/tour-<browser>yup.json. */
+let reportSuffix = "";
+
 async function finish(steps: Step[], show: (tail?: string) => void): Promise<void> {
   const failed = steps.filter((s) => !s.ok).length;
-  const report = { browser: browserName(), userAgent: navigator.userAgent, at: new Date().toISOString(), passed: steps.length - failed, failed, steps, evidence };
+  const report = { browser: browserName() + reportSuffix, set: reportSuffix || "default", userAgent: navigator.userAgent, at: new Date().toISOString(), passed: steps.length - failed, failed, steps, evidence };
   show(`\n${failed ? `${failed} FAILED` : "ALL PASSED"} (${steps.length - failed} of ${steps.length})`);
   document.documentElement.dataset.tour = failed ? "failed" : "passed";
   await fetch("/__tour", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report) }).catch(() => undefined);

@@ -78,7 +78,7 @@ export function createScalePanel(viewer: Viewer, store: ScaleStore = sceneScale)
   const label = el("input", { type: "text", id: "scale-label", value: "door" });
   const known = el("input", { type: "number", id: "scale-known", value: "2.00", step: "0.01", min: "0.01" });
   const source = el("select", { id: "scale-source" });
-  const optMarble = el("option", { disabled: true }, "Marble scale (none in this file)");
+  const optMarble = el("option", { disabled: true }, "Scale from the file (none in this file)");
   const optManual = el("option", { selected: true }, "Manual, two marked points");
   source.append(optMarble, optManual);
   const form = el("form", { className: "fields three" }, field("Known object", label), field("Known length, m", known), field("Source", source));
